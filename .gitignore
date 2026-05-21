@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Environments and local config
+.venv/
+.env
+.env.*
+!.env.example
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.uv-cache/
+
+# Build artifacts
+build/
+dist/
+
+# Local MBR runtime state
+.memory/
+.memory-*/
+.memory-dogfood/
+*.sqlite
+
+# OS/editor noise
+.DS_Store
