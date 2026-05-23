@@ -1,0 +1,362 @@
+# MBR V2 Production Readiness Audit
+
+Date: 2026-05-23
+
+This document answers: what work is left, and why the current repo should not yet be called production-done.
+
+## Verdict
+
+Current MBR V2 is a working local core and library slice, not a production service.
+
+It has the right architecture boundaries:
+
+```text
+append-only evidence
+  -> ArtifactPatch / ArtifactOps
+  -> canonical artifact JSON
+  -> compiled markdown / reports
+  -> SQLite IR
+  -> runtime context packets
+  -> adapters
+```
+
+The remaining work is mostly about hardening: real provider behavior, retries, retention, crash recovery, migrations, HTTP/MCP server operation, security, broader testing, benchmarks, and operational packaging.
+
+## What Is Working Now
+
+- Python package layout under `src/mbr`.
+- Append-only evidence events, spans, blob records, content hashes, and writer lock.
+- Canonical source artifacts with branch refs, patch queues, accepted/rejected patches, commit log, and build IDs.
+- ArtifactOps for create, add claim, update claim, supersede claim, mark stale, quarantine, add link, remove link, and reject as noise.
+- Deterministic compiler outputs: index, project state, current task when present, per-kind markdown, stale report, contradiction report, manifest, and time links.
+- SQLite IR with claims, entities, artifacts, evidence spans, temporal edges, FTS5, provenance, activation explanation, contradiction query, and blast-radius query.
+- Runtime sessions, activation graph, active/cold/quarantine sets, sculptor operations in code, verification flags, and context packets.
+- CLI and Python API.
+- HTTP adapter boundary using FastAPI when optional dependencies are installed.
+- MCP registry with concrete callable tools.
+- Generic, Codex, Claude Code, Aider, and SWE-agent event translators.
+- Fake deterministic daemon proposer.
+- OpenAI-compatible proposer path for hosted OpenAI, custom endpoints, and local OpenAI-compatible servers.
+- Dogfood report and focused pytest coverage.
+
+## Why It Is Not Production-Done
+
+### 1. Live Daemon Is Usable But Not Hardened
+
+Current code supports `fake`, `openai`, `openrouter`, `openai-compatible`, and `local` daemon backends.
+
+Closed in the latest hardening pass:
+
+- OpenRouter is now first-class with `OPENROUTER_API_KEY`, `MBR_DAEMON_BACKEND=openrouter`, optional `MBR_DAEMON_SITE_URL`, optional `MBR_DAEMON_APP_TITLE`, and provider headers.
+- Generic OpenAI-compatible and local/Ollama-compatible backends use the same provider boundary and fake-transport tests.
+- Hosted OpenAI uses JSON schema structured output.
+- Provider responses are parsed and Pydantic-validated locally as `ArtifactPatch`.
+- CLI proposal uses a bounded validator-feedback repair loop and persists failed proposal metadata without mutating canonical source.
+- Provider config checks redact API keys.
+- Offline fake-transport tests cover valid output, invalid JSON, invalid patch shape, missing triggering evidence citation, and repair retry.
+
+Not production-ready yet:
+
+- No live OpenAI or local-model integration test has been run in this repo.
+- No provider-specific handling for rate limits, refusal formats, partial output, or schema-mode incompatibilities.
+- `AnthropicToolUseProposer` is still a boundary and raises `AdapterUnavailable`.
+- Local model behavior is endpoint-compatible only; no model prompt quality benchmark exists.
+- The daemon can propose patches, but there is no long-running daemon worker process, queue, or background scheduler.
+
+Production bar:
+
+- Fake transport tests.
+- Mock HTTP tests.
+- Optional skipped live-provider tests.
+- Retry/repair loop using validator errors.
+- Provider capability matrix.
+- Clear daemon process mode with logs, metrics, and graceful failure.
+
+### 2. Evidence Retention And Redaction Are Placeholders
+
+Current evidence is append-only, which is correct for source truth.
+
+Closed in the latest hardening pass:
+
+- Obvious API keys and bearer tokens are scanned before evidence append.
+- Default policy redacts content before persistence and records `evidence/redactions.jsonl` metadata with original/redacted hashes and finding kinds.
+- Manual redaction records can be appended through the CLI without rewriting `events.jsonl`.
+
+Not production-ready yet:
+
+- `RetentionPolicy` now documents secret redaction behavior, but full retention deletion is still deferred.
+- There is no redaction tombstone operation for already-persisted content beyond append-only records.
+- There is no integrity audit command for hashes, spans, and blob records.
+- PII scanning is not implemented; only obvious secret formats are handled.
+
+Production bar:
+
+- Explicit retention/redaction commands.
+- Redaction records that preserve IDs, hashes, timestamps, and reason.
+- Integrity verification command.
+- Secret/PII redaction hook before append.
+
+### 3. Source Commits Need Crash-Recovery Hardening
+
+Current source apply is atomic enough for local tests: validate in memory, replace branch artifacts, compile derived outputs, append commit.
+
+Not production-ready yet:
+
+- No crash-recovery journal.
+- No fsync discipline for commit-critical files.
+- No stress tests for multiple writers or interrupted writes.
+- Branch support exists but merge/rebase/conflict flows do not.
+- Checkout exists in code, but there is no full CLI/debug workflow around rollback.
+
+Production bar:
+
+- Transaction journal.
+- Recovery command.
+- Concurrent writer tests.
+- Branch merge/rebase policy.
+- CLI commands for diff, checkout, rollback, and explain failed patch.
+
+Next implementation slice:
+
+1. Before replacing branch artifacts, write `source/journal/<tx_id>.json` with patch id, branch id, old build id, next build id, and staged temp paths.
+2. After artifacts, compiled build, branch ref, and commit log are fully written, mark the journal `committed`.
+3. Add `mbr source recover` to scan incomplete journals, remove orphan temp directories, and restore the branch ref to the last committed build when needed.
+4. Add interruption tests around temp artifact directories and branch ref writes.
+
+### 4. Artifact Kinds Share A Generic Envelope
+
+V2 supports the required kinds: `entity`, `task`, `decision`, `procedure`, `project`, and `contradiction`.
+
+Not production-ready yet:
+
+- The implementation uses one generic `Artifact` schema rather than rich per-kind schemas.
+- Kind-specific invariants are thin. For example, task state and procedure steps are metadata conventions, not strict models.
+- Split/merge ArtifactOps are deferred.
+
+Production bar:
+
+- Per-kind Pydantic models or discriminated envelopes.
+- Kind-specific validation rules.
+- Split/merge op design and tests.
+- Stronger contradiction artifact workflow.
+
+### 5. Compiler Is Deterministic But Minimal
+
+Current compiler renders stable markdown and reports.
+
+Not production-ready yet:
+
+- Renderer is hand-built strings, not template-backed.
+- Golden snapshots are limited.
+- Large artifact sets and deterministic ordering under scale have not been stress-tested.
+- Markdown remains derived, correctly, but report completeness is still basic.
+
+Production bar:
+
+- Golden snapshot suite.
+- Larger fixture corpus.
+- Template organization once report complexity grows.
+- Report coverage for contradictions, stale claims, quarantine, verification queue, and branch diffs.
+
+### 6. IR Works, But Needs Migrations And Query Hardening
+
+Current IR is rebuildable SQLite with FTS5.
+
+Closed in the latest hardening pass:
+
+- Rebuilt IR databases now record schema version and build metadata in `ir_metadata`.
+
+Not production-ready yet:
+
+- No migration runner beyond rebuild plus schema metadata.
+- No performance tests for large memory roots.
+- FTS query escaping is minimal.
+- Query ranking is simple.
+- No optional semantic sidecar or reranker.
+- IR rebuild deletes and recreates the DB; that is fine locally but should be explicit in production operations.
+
+Production bar:
+
+- Schema versioning.
+- Migration/rebuild policy.
+- Query benchmark fixtures.
+- Ranking tests.
+- Optional semantic sidecar that never becomes source truth.
+
+### 7. Runtime Selection Is A Good Skeleton, Not A Full Runtime
+
+Current runtime opens sessions, activates memory, separates active/cold/quarantine, and builds packets.
+
+Closed in the latest hardening pass:
+
+- Runtime activation objects now reference the final `RuntimeSession.id`.
+- Sculptor operations are exposed through `MemoryClient` and `mbr session sculpt`.
+- Verification flags are now backed by a small queue lifecycle: `requested`, `checked`, `passed`, `failed`, `expired`, `released`.
+- **Runtime-led packet selection**: `ContextPacketBuilder` now selects from `RuntimeSession.active/cold/quarantine` and applies Sculptor `hide/pin/fold/release/verify` state. IR is used only to hydrate claim content and provenance.
+
+Not production-ready yet:
+
+- Runtime session writes are simple JSON writes without their own locking.
+- Generation aging and promotion are helper-level, not a complete lifecycle.
+- No source-build-advance invalidation for open sessions.
+
+Production bar:
+
+- Public sculptor API and CLI commands.
+- Verification queue lifecycle: requested, checked, passed, failed, expired.
+- Session locking or transaction model.
+- Runtime lifecycle tests.
+- Fix activation/session ID mismatch.
+
+### 8. HTTP And MCP Are Real Boundaries, Not Full Server Products
+
+Current HTTP adapter imports FastAPI only when installed and exposes basic endpoints.
+
+Current MCP adapter is a concrete local registry used by tests.
+
+Closed in the latest hardening pass:
+
+- HTTP has FastAPI `TestClient` integration coverage when the `http` extra is installed.
+
+Not production-ready yet:
+
+- HTTP lacks auth, rate limiting, request IDs, and structured errors.
+- HTTP smoke only verifies import, not full request/response behavior.
+- MCP is not wired as a full official SDK server process.
+- There is no server lifecycle command for HTTP/MCP in the CLI.
+
+Exact MCP SDK gap:
+
+- The current adapter is a pure Python registry with deterministic tool calls for tests.
+- The remaining work is to wrap that registry in an official MCP stdio/SSE server process, map tool schemas to SDK declarations, add lifecycle commands, and add SDK-level integration tests.
+
+Production bar:
+
+- FastAPI TestClient tests.
+- Auth story for local and remote modes.
+- Official MCP SDK process.
+- CLI commands for `mbr serve http` and `mbr serve mcp`.
+
+### 9. Harness Translators Are Shallow
+
+Current translators normalize common shapes for generic, Codex, Claude Code, Aider, and SWE-agent style events.
+
+Not production-ready yet:
+
+- Translators are based on observed/simple event shapes, not exhaustive real harness fixtures.
+- Cursor-like integration is generic only; there is no dedicated Cursor translator.
+- Tool result parsing, diffs, command metadata, file spans, and test results need richer normalization.
+- No end-to-end harness fixture corpus exists.
+
+Production bar:
+
+- Real transcript fixtures per harness.
+- Dedicated Cursor translator if Cursor is a target.
+- Span extraction for diffs, commands, tests, and tool reads.
+- Adapter contract tests per harness.
+
+Current Cursor position:
+
+- No stable Cursor event fixture is present in this repo, so a dedicated translator would be guesswork.
+- Cursor-style integration should use the generic translator until real transcript shapes are collected.
+
+### 10. Security And Secret Handling Are Not Production-Grade
+
+Current CLI warns that API keys should come from env vars.
+
+Not production-ready yet:
+
+- No secret scanner before evidence append.
+- No HTTP auth.
+- No permissions model for multi-user memory roots.
+- No encrypted storage option.
+- No audit command for accidental credential capture.
+
+Production bar:
+
+- Secret/PII scanning.
+- Redaction policy.
+- Local-only default safety.
+- Optional auth for server adapters.
+- Clear credential handling docs and tests.
+
+### 11. Test Coverage Is Focused, Not Sufficient
+
+Current tests validate core behavior in one focused test module. Last measured coverage was 73%.
+
+Not production-ready yet:
+
+- No property tests.
+- No golden renderer snapshots across all artifact kinds.
+- No live-provider optional tests.
+- No HTTP request tests.
+- No official MCP SDK tests.
+- No large-data/performance tests.
+- No CI workflow.
+- No pre-commit configuration.
+
+Production bar:
+
+- Split unit/integration/provider/performance suites.
+- Hypothesis for patch and IR invariants.
+- Golden snapshots.
+- GitHub Actions or equivalent CI.
+- Coverage threshold.
+
+### 12. Packaging And Tooling Are Still MVP-Level
+
+Current package builds with setuptools and Makefile scripts.
+
+Not production-ready yet:
+
+- No `uv.lock`.
+- No pre-commit config.
+- No release workflow.
+- Optional dependencies are declared, but not exercised in CI.
+- No versioning/changelog process.
+
+Production bar:
+
+- `uv.lock` or documented lock policy.
+- `pre-commit` or equivalent quality gate.
+- Release checklist.
+- CI matrix for core, HTTP, MCP, providers without credentials, and docs.
+
+## Priority Work Left
+
+### P0: Before Calling It Production
+
+1. Add CI and pre-commit quality gates.
+2. Add crash-recovery journal or recovery command for source commits.
+3. Add HTTP request tests and MCP SDK server process.
+4. Add daemon retry/repair loop using patch validation errors.
+5. Add fake HTTP provider tests plus optional live-provider tests.
+6. Implement real retention/redaction commands and secret scanning.
+7. Add schema versioning for IR.
+8. Expose sculptor and verification workflow through Python API and CLI.
+9. Fix runtime activation/session ID mismatch.
+10. Add per-kind artifact schemas or validators.
+
+### P1: Before Serious Daily Use
+
+1. Expand harness fixture corpus, including Cursor-specific translation if needed.
+2. Add golden compiler snapshots.
+3. Add query ranking benchmarks and larger memory-root tests.
+4. Add rollback/diff/explain CLI commands.
+5. Add janitor automation for stale/conflicting claims.
+6. Add structured logging and request IDs.
+7. Add docs for provider compatibility and local model setup.
+
+### P2: Later Hardening
+
+1. Optional semantic sidecar or reranker.
+2. Cross-platform lock implementation.
+3. Binary packaging or packaged app wrapper.
+4. LSP/static-analysis source verification.
+5. Long-running context-rot and self-degradation benchmark suite.
+
+## Current Best Description
+
+Use this wording:
+
+> MBR V2 is a functional local MVP of the architecture with strong source/derived boundaries and tested core flows. It is not production-ready yet because provider daemon behavior, server adapters, recovery, retention/redaction, verification workflow, migrations, security, and CI/benchmark coverage still need hardening.

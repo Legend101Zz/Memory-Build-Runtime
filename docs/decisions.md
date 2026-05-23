@@ -1,0 +1,55 @@
+# Decisions
+
+## D001: Use Python For MVP
+
+Python is the best practical MVP stack because the hardest early work is schema validation, JSON mutation, SQLite indexing, deterministic rendering, and fast iteration around daemon prompts. Pydantic, Typer, sqlite3, and pytest map directly to those needs.
+
+TypeScript is attractive for IDE and web adapters, Rust/Go are attractive for a future single binary, but neither beats Python for validating the architecture quickly.
+
+## D002: Make LLM Daemon Optional In Core Tests
+
+The architecture expects a small LLM daemon to emit `ArtifactPatch` JSON. The MVP core will validate and apply structured patches without requiring a live provider. This keeps tests deterministic and lets future providers plug into a `PatchProposer` boundary.
+
+## D003: CLI Is An Adapter
+
+The CLI is implemented as an adapter over the Python API. Core behavior must remain usable by Codex-like, Claude Code-like, Cursor-like, Aider-like, SWE-agent-style, CI, MCP, HTTP, and custom local harnesses.
+
+## D004: Deterministic Core Before LLM Daemon
+
+The MVP includes a small `PatchProposer` boundary and deterministic heuristic proposer, but production memory mutation is already structured around `ArtifactPatch`. This lets the storage, validation, rendering, IR, runtime, and adapter contracts be tested without a live model. A provider-backed daemon can replace the proposer without changing the source-state mutation path.
+
+## D005: Build-Per-Accepted-Patch
+
+Each accepted patch creates a new `build_NNN` artifact snapshot. Unchanged artifacts are carried forward and rewritten with the new build ID. This keeps every runtime packet tied to a concrete artifact build and keeps the IR disposable.
+
+## D006: V2 Source Tree Before Provider Intelligence
+
+V2 replaces the spike layout with explicit `evidence`, `source`, `compiler`, `ir`, `runtime`, `daemon`, and `adapters` packages before adding live LLM proposer intelligence. This keeps the core invariant testable: provider output is only useful after source mutation is safe.
+
+## D007: Optional HTTP, MCP, And Provider Dependencies
+
+HTTP, MCP, and live provider clients are adapter concerns. They are implemented as real boundaries, but their third-party packages are optional extras so local core tests remain offline, deterministic, and harness-agnostic.
+
+## D008: Current MVP Deviations
+
+Split and merge ArtifactOps remain designed but deferred. The MCP adapter exposes a concrete registry but not a long-running SDK server. Static code verification is represented by source spans and verification flags rather than LSP/static-analysis proof. Source writes are atomic enough for local testing but do not yet include a crash-recovery journal.
+
+## D009: OpenAI-Compatible Daemon First
+
+The first live daemon path uses an OpenAI-compatible `/chat/completions` contract. Hosted OpenAI uses JSON schema structured output; custom or local endpoints can use JSON object mode or plain JSON instructions. This gives users a working API-key path and a local-model path without making any provider mandatory for tests.
+
+## D010: Provider Backends Stay Behind One Proposer Boundary
+
+OpenRouter, generic OpenAI-compatible APIs, and local model servers are implemented as provider adapters behind the daemon proposer boundary. They may differ in headers, credentials, response format, and base URL, but all must return locally parsed and Pydantic-validated `ArtifactPatch` objects before source validation or commit.
+
+The CLI proposal path uses bounded validator-feedback repair. Failed proposal metadata is persisted under `daemon/failed-proposals*`, but canonical artifacts are not mutated unless `SourceRepository.apply_patch` accepts the patch.
+
+## D011: Evidence Secret Redaction Is Pre-Append For MVP
+
+The MVP does not rewrite `events.jsonl`. Obvious secret formats are scanned before append; the default policy stores redacted content and records redaction metadata with original and redacted hashes. Manual retention/redaction is represented by append-only records until a full retention policy and integrity audit command exist.
+
+## D012: Runtime-Led Packet Selection
+
+`ContextPacketBuilder` no longer re-resolves the query against the IR to pick claims. The session working set (`active/cold/quarantine`) is now the selection surface, and the IR only hydrates claim text, status, evidence, and provenance. Sculptor `hide/pin/fold/release/verify` operations are observable in the packet output.
+
+Tradeoff: when the working set is empty (for example, a brand new session before activation), the packet will also be empty. Activation, not packet construction, is now responsible for choosing what enters the session. This makes the runtime layer the single source of truth for packet content and removes a hidden coupling to IR query heuristics.
