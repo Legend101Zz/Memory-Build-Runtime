@@ -50,3 +50,26 @@ def test_mcp_sdk_server_call_tool_returns_structured_content(tmp_path) -> None:
 
     payload = anyio.run(run)
     assert str(payload["root"]).endswith(".memory")
+
+
+def test_cli_serve_mcp_dry_run(tmp_path) -> None:
+    from typer.testing import CliRunner
+
+    from mbr.adapters.cli.app import app
+
+    runner = CliRunner()
+    result = runner.invoke(app, ["serve", "--mcp", "--root", str(tmp_path / ".memory"), "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert '"surface": "mcp"' in result.output
+    assert str(tmp_path / ".memory") in result.output
+
+
+def test_cli_serve_requires_a_surface(tmp_path) -> None:
+    from typer.testing import CliRunner
+
+    from mbr.adapters.cli.app import app
+
+    runner = CliRunner()
+    result = runner.invoke(app, ["serve", "--root", str(tmp_path / ".memory"), "--dry-run"])
+    assert result.exit_code != 0
+    assert "Specify a surface" in result.output

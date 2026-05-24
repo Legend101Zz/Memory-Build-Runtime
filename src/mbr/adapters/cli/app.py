@@ -117,23 +117,27 @@ def source_recover(
 @serve_app.callback(invoke_without_command=True)
 def serve(
     http: bool = typer.Option(False, "--http", help="Run the FastAPI HTTP adapter"),
+    mcp: bool = typer.Option(False, "--mcp", help="Run the official MCP SDK server over stdio"),
     host: str = typer.Option("127.0.0.1", "--host"),
     port: int = typer.Option(8765, "--port"),
     root: Path = typer.Option(Path(".memory"), "--root"),
     allow_insecure: bool = typer.Option(False, "--allow-insecure", help="Allow startup without MBR_HTTP_TOKEN (localhost dev only)"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Print resolved server config and exit"),
 ) -> None:
-    if not http:
-        console.print("Specify a surface: --http")
+    if not http and not mcp:
+        console.print("Specify a surface: --http or --mcp")
+        raise typer.Exit(code=1)
+    if http and mcp:
+        console.print("Run one surface at a time for now: --http or --mcp")
         raise typer.Exit(code=1)
     import os
 
     token_present = bool(os.environ.get("MBR_HTTP_TOKEN", "").strip())
-    if not token_present and not allow_insecure:
+    if http and not token_present and not allow_insecure:
         console.print("MBR_HTTP_TOKEN is not set. Either export it or pass --allow-insecure for localhost dev.")
         raise typer.Exit(code=1)
     config = {
-        "surface": "http",
+        "surface": "http" if http else "mcp",
         "host": host,
         "port": port,
         "root": str(root),
@@ -141,8 +145,15 @@ def serve(
         "token_configured": token_present,
     }
     if dry_run:
-        console.print(json.dumps(config, indent=2, sort_keys=True))
+        console.out(json.dumps(config, indent=2, sort_keys=True))
         raise typer.Exit(code=0)
+
+    if mcp:
+        from mbr.adapters.mcp import run_mcp_stdio_server
+
+        console.print(f"Serving MCP over stdio with root {root}")
+        run_mcp_stdio_server(root)
+        return
 
     try:
         import uvicorn
