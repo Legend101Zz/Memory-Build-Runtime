@@ -110,3 +110,50 @@ def test_submit_event_then_request_context_round_trip(client: TestClient) -> Non
     # Packet shape - keys may evolve but these must be present.
     assert "current_claims" in payload
     assert "active_constraints" in payload
+
+
+def test_cli_serve_rejects_missing_token(tmp_path, monkeypatch) -> None:
+    from typer.testing import CliRunner
+
+    from mbr.adapters.cli.app import app
+
+    monkeypatch.delenv("MBR_HTTP_TOKEN", raising=False)
+    runner = CliRunner()
+    result = runner.invoke(app, ["serve", "--http", "--root", str(tmp_path / "memory"), "--dry-run"])
+    # --dry-run prints the resolved config without booting uvicorn; if no token and no --allow-insecure, exit 1.
+    assert result.exit_code != 0
+    assert "MBR_HTTP_TOKEN" in result.output
+
+
+def test_cli_serve_dry_run_with_token(tmp_path, monkeypatch) -> None:
+    from typer.testing import CliRunner
+
+    from mbr.adapters.cli.app import app
+
+    monkeypatch.setenv("MBR_HTTP_TOKEN", "test-token")
+    runner = CliRunner()
+    result = runner.invoke(app, ["serve", "--http", "--root", str(tmp_path / "memory"), "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert "127.0.0.1" in result.output
+    assert "8765" in result.output
+
+
+def test_cli_serve_allow_insecure_skips_token_check(tmp_path, monkeypatch) -> None:
+    from typer.testing import CliRunner
+
+    from mbr.adapters.cli.app import app
+
+    monkeypatch.delenv("MBR_HTTP_TOKEN", raising=False)
+    runner = CliRunner()
+    result = runner.invoke(
+        app,
+        [
+            "serve",
+            "--http",
+            "--root",
+            str(tmp_path / "memory"),
+            "--allow-insecure",
+            "--dry-run",
+        ],
+    )
+    assert result.exit_code == 0, result.output

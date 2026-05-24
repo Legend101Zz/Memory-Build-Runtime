@@ -24,6 +24,7 @@ ir_app = typer.Typer(help="IR commands")
 daemon_app = typer.Typer(help="Daemon/proposer commands")
 session_app = typer.Typer(help="Runtime session commands")
 source_app = typer.Typer(help="Source repository commands")
+serve_app = typer.Typer(help="Long-running server commands")
 
 app.add_typer(event_app, name="event")
 app.add_typer(patch_app, name="patch")
@@ -31,6 +32,7 @@ app.add_typer(ir_app, name="ir")
 app.add_typer(daemon_app, name="daemon")
 app.add_typer(session_app, name="session")
 app.add_typer(source_app, name="source")
+app.add_typer(serve_app, name="serve")
 console = Console()
 
 
@@ -110,6 +112,48 @@ def source_recover(
 ) -> None:
     report = MemoryClient(root).recover_source_transactions(dry_run=dry_run)
     console.print(json.dumps(report, indent=2, sort_keys=True))
+
+
+@serve_app.callback(invoke_without_command=True)
+def serve(
+    http: bool = typer.Option(False, "--http", help="Run the FastAPI HTTP adapter"),
+    host: str = typer.Option("127.0.0.1", "--host"),
+    port: int = typer.Option(8765, "--port"),
+    root: Path = typer.Option(Path(".memory"), "--root"),
+    allow_insecure: bool = typer.Option(False, "--allow-insecure", help="Allow startup without MBR_HTTP_TOKEN (localhost dev only)"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Print resolved server config and exit"),
+) -> None:
+    if not http:
+        console.print("Specify a surface: --http")
+        raise typer.Exit(code=1)
+    import os
+
+    token_present = bool(os.environ.get("MBR_HTTP_TOKEN", "").strip())
+    if not token_present and not allow_insecure:
+        console.print("MBR_HTTP_TOKEN is not set. Either export it or pass --allow-insecure for localhost dev.")
+        raise typer.Exit(code=1)
+    config = {
+        "surface": "http",
+        "host": host,
+        "port": port,
+        "root": str(root),
+        "allow_insecure": allow_insecure,
+        "token_configured": token_present,
+    }
+    if dry_run:
+        console.print(json.dumps(config, indent=2, sort_keys=True))
+        raise typer.Exit(code=0)
+
+    try:
+        import uvicorn
+    except ModuleNotFoundError as exc:
+        raise typer.BadParameter("Install memory-build-runtime[http] to run mbr serve --http") from exc
+
+    from mbr.adapters.http.app import create_app
+
+    fastapi_app = create_app(root, allow_insecure=allow_insecure)
+    console.print(f"Serving HTTP on http://{host}:{port} (allow_insecure={allow_insecure})")
+    uvicorn.run(fastapi_app, host=host, port=port, log_level="info")
 
 
 @ir_app.command("rebuild")
