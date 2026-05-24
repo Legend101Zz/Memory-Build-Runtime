@@ -16,7 +16,7 @@ from mbr.core.jsonio import append_jsonl, atomic_write_json, iter_jsonl, read_js
 from mbr.core.locks import writer_lock
 from mbr.core.time import now_iso
 from mbr.evidence.store import EvidenceStore
-from mbr.source.journal import JournalStore, SourceTransaction
+from mbr.source.journal import STAGE_ORDER, JournalStore, SourceTransaction
 from mbr.source.models import (
     ARTIFACT_KIND_DIRS,
     AddClaimOp,
@@ -232,6 +232,122 @@ class SourceRepository:
             ref = self.branch_ref(branch_id).model_copy(update={"build_id": build, "updated_at": now_iso()})
             self._write_branch_ref(ref)
             return ref
+
+    def recover_transactions(self, dry_run: bool = False) -> dict[str, Any]:
+        """Scan source/journal/ for in-flight transactions; rollback or replay each.
+
+        Returns a counts dict: replayable, rollbackable, requires_human, dry_run, entries.
+        """
+
+        store = JournalStore(self.source_dir)
+        report: dict[str, Any] = {
+            "replayable": 0,
+            "rollbackable": 0,
+            "requires_human": 0,
+            "dry_run": dry_run,
+            "entries": [],
+        }
+        if not store.root.exists():
+            return report
+
+        for path in sorted(store.root.glob("*.json")):
+            try:
+                tx = SourceTransaction.model_validate(read_json(path))
+            except Exception as exc:
+                report["requires_human"] += 1
+                report["entries"].append({"path": str(path), "classification": "requires_human", "reason": str(exc)})
+                continue
+            classification = _classify_transaction(tx)
+            report["entries"].append({"tx_id": tx.tx_id, "stage": tx.stage, "classification": classification})
+            if classification == "requires_human":
+                report["requires_human"] += 1
+                continue
+            if dry_run:
+                if classification == "replayable":
+                    report["replayable"] += 1
+                else:
+                    report["rollbackable"] += 1
+                continue
+            with writer_lock(self.root):
+                if classification == "rollbackable":
+                    self._rollback_transaction(tx, store)
+                    report["rollbackable"] += 1
+                else:
+                    self._replay_transaction(tx, store)
+                    report["replayable"] += 1
+        return report
+
+    def _rollback_transaction(self, tx: SourceTransaction, store: JournalStore) -> None:
+        branch_base = Path(tx.branch_base_path)
+        backup = Path(tx.branch_base_backup_path)
+        # Remove orphan tmp dirs from this tx.
+        for tmp_dir in branch_base.parent.glob(f"{branch_base.name}.tmp-{tx.tx_id}"):
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+        if tx.stage == "source_written" and backup.exists():
+            # Branch base currently holds the failed-commit artifacts; swap it for the backup.
+            if branch_base.exists():
+                aborted = branch_base.with_name(f"{branch_base.name}.aborted-{tx.tx_id}")
+                if aborted.exists():
+                    shutil.rmtree(aborted)
+                os.rename(branch_base, aborted)
+                shutil.rmtree(aborted, ignore_errors=True)
+            os.rename(backup, branch_base)
+        store.discard(tx.tx_id)
+
+    def _replay_transaction(self, tx: SourceTransaction, store: JournalStore) -> None:
+        # Recovery never rebuilds the patch; it finishes the remaining write stages.
+        commit = self._reconstruct_commit_for(tx)
+        ref = BranchRef(
+            branch_id=tx.branch_id,
+            head_commit_id=commit.id,
+            build_id=tx.next_build_id,
+            updated_at=commit.committed_at,
+        )
+        stage_index = STAGE_ORDER.index(tx.stage)
+        if stage_index < STAGE_ORDER.index("ref_written"):
+            self._write_branch_ref(ref)
+        if stage_index < STAGE_ORDER.index("commit_logged"):
+            self._append_commit_if_missing(commit)
+        if stage_index < STAGE_ORDER.index("accepted_patch_written"):
+            self._copy_proposed_to_accepted(tx.patch_id)
+        backup = Path(tx.branch_base_backup_path)
+        if backup.exists():
+            shutil.rmtree(backup)
+        store.complete(tx.tx_id)
+
+    def _reconstruct_commit_for(self, tx: SourceTransaction) -> Commit:
+        """Read the original commit from the log if already appended, else synthesize from tx."""
+
+        for entry in iter_jsonl(self.commit_log_path):
+            if entry.get("id") == tx.commit_id:
+                return Commit.model_validate(entry)
+        proposed_path = self.patches_dir / "proposed" / f"{slugify(tx.patch_id)}.json"
+        patch = ArtifactPatch.model_validate(read_json(proposed_path))
+        return Commit(
+            id=tx.commit_id,
+            patch_id=tx.patch_id,
+            parent_commit_id=tx.parent_commit_id,
+            branch_id=tx.branch_id,
+            build_id=tx.next_build_id,
+            committed_at=tx.last_updated_at,
+            validator_results=[ValidatorResult(check="recovered", passed=True, detail=f"replayed from journal {tx.tx_id}")],
+            diff_summary=self.diff_summary(patch),
+            daemon_model=patch.proposed_by,
+            compiler_version=self.compiler_version,
+        )
+
+    def _append_commit_if_missing(self, commit: Commit) -> None:
+        for entry in iter_jsonl(self.commit_log_path):
+            if entry.get("id") == commit.id:
+                return
+        append_jsonl(self.commit_log_path, commit)
+
+    def _copy_proposed_to_accepted(self, patch_id: str) -> None:
+        proposed_path = self.patches_dir / "proposed" / f"{slugify(patch_id)}.json"
+        if not proposed_path.exists():
+            return
+        accepted_path = self.patches_dir / "accepted" / f"{slugify(patch_id)}.json"
+        atomic_write_json(accepted_path, read_json(proposed_path))
 
     def write_patch(self, patch_id: str, status: str, payload: ArtifactPatch | dict[str, Any]) -> Path:
         path = self.patches_dir / status / f"{slugify(patch_id)}.json"
@@ -474,3 +590,12 @@ def _require_claim_index(artifact: Artifact, claim_id: str, results: list[Valida
         fail(results, "reference_integrity", f"missing claim: {claim_id}")
     assert idx is not None
     return idx
+
+
+def _classify_transaction(tx: SourceTransaction) -> str:
+    stage = tx.stage
+    if stage in ("validated", "source_written"):
+        return "rollbackable"
+    if stage in ("compiled", "ref_written", "commit_logged", "accepted_patch_written"):
+        return "replayable"
+    return "requires_human"

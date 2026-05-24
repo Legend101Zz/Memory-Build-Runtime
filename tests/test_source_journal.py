@@ -216,3 +216,129 @@ def test_apply_patch_removes_backup_on_success(tmp_path: Path) -> None:
     branch_dir = client.source._branch_artifacts_dir("main")
     backups = list(branch_dir.parent.glob(f"{branch_dir.name}.backup-*"))
     assert backups == []
+
+
+# ---------------------------------------------------------------------------
+# Recovery tests (Task 4)
+# ---------------------------------------------------------------------------
+
+
+def _simulate_partial_commit(client: Any, stage: str) -> SourceTransaction:
+    """Run apply_patch but raise once the journal records `stage`, leaving partial state."""
+    from mbr.evidence.models import EventInput
+
+    event = client.submit_event(
+        EventInput(kind="user_msg", content="hello", source_pointer="test:t1")
+    )
+    patch = _create_user_patch_inline(client, event.id, event.observed_at)
+
+    import mbr.source.repository as repo_mod
+    original = repo_mod.JournalStore
+
+    class CrashingStore(JournalStore):
+        def write(self, tx):  # type: ignore[override]
+            path = super().write(tx)
+            if tx.stage == stage:
+                raise RuntimeError(f"simulated crash after {stage}")
+            return path
+
+    repo_mod.JournalStore = CrashingStore  # type: ignore[assignment]
+    try:
+        with pytest.raises(RuntimeError):
+            client.apply_patch(patch)
+    finally:
+        repo_mod.JournalStore = original  # type: ignore[assignment]
+
+    store = JournalStore(client.source.source_dir)
+    [entry] = list(store.iter_active())
+    assert entry.stage == stage
+    return entry
+
+
+def test_recovery_rolls_back_at_validated_stage(tmp_path: Path) -> None:
+    from mbr.api.client import MemoryClient
+
+    client = MemoryClient(tmp_path / "memory")
+    client.init()
+    _simulate_partial_commit(client, "validated")
+    parent_build = client.source.current_build_id("main")
+    report = client.source.recover_transactions()
+    assert report["rollbackable"] == 1
+    assert report["replayable"] == 0
+    assert client.source.current_build_id("main") == parent_build
+    assert list(JournalStore(client.source.source_dir).iter_active()) == []
+
+
+def test_recovery_rolls_back_after_source_written(tmp_path: Path) -> None:
+    from mbr.api.client import MemoryClient
+
+    client = MemoryClient(tmp_path / "memory")
+    client.init()
+    _simulate_partial_commit(client, "source_written")
+    parent_build = client.source.current_build_id("main")
+    # Branch artifacts are the *new* (uncommitted) set right now; recovery restores parent.
+    report = client.source.recover_transactions()
+    assert report["rollbackable"] == 1
+    # Branch ref still points at the parent build (we never wrote the new ref).
+    assert client.source.current_build_id("main") == parent_build
+    # No artifacts from the failed patch remain in the branch tree.
+    artifacts = client.source.list_artifacts("main")
+    assert all(art.build_id == parent_build for art in artifacts)
+
+
+def test_recovery_replays_after_ref_written(tmp_path: Path) -> None:
+    from mbr.api.client import MemoryClient
+
+    client = MemoryClient(tmp_path / "memory")
+    client.init()
+    entry = _simulate_partial_commit(client, "ref_written")
+    report = client.source.recover_transactions()
+    assert report["replayable"] == 1
+    assert client.source.current_build_id("main") == entry.next_build_id
+    # Commit log contains entry.commit_id exactly once.
+    log_text = client.source.commit_log_path.read_text(encoding="utf-8")
+    assert log_text.count(entry.commit_id) == 1
+    # Accepted patch was written.
+    accepted_dir = client.source.patches_dir / "accepted"
+    assert any(accepted_dir.glob("*.json"))
+    # Journal cleared.
+    assert list(JournalStore(client.source.source_dir).iter_active()) == []
+
+
+def test_recovery_is_idempotent(tmp_path: Path) -> None:
+    from mbr.api.client import MemoryClient
+
+    client = MemoryClient(tmp_path / "memory")
+    client.init()
+    _simulate_partial_commit(client, "compiled")
+    client.source.recover_transactions()
+    second = client.source.recover_transactions()
+    assert second["rollbackable"] == 0
+    assert second["replayable"] == 0
+
+
+def test_recovery_dry_run_does_not_mutate(tmp_path: Path) -> None:
+    from mbr.api.client import MemoryClient
+
+    client = MemoryClient(tmp_path / "memory")
+    client.init()
+    _simulate_partial_commit(client, "compiled")
+    before_active = len(list(JournalStore(client.source.source_dir).iter_active()))
+    report = client.source.recover_transactions(dry_run=True)
+    after_active = len(list(JournalStore(client.source.source_dir).iter_active()))
+    assert before_active == after_active == 1
+    assert report["replayable"] == 1
+
+
+def test_recovery_flags_corrupt_entry_as_requires_human(tmp_path: Path) -> None:
+    from mbr.api.client import MemoryClient
+
+    client = MemoryClient(tmp_path / "memory")
+    client.init()
+    journal_root = client.source.source_dir / "journal"
+    journal_root.mkdir(parents=True, exist_ok=True)
+    (journal_root / "tx_bad.json").write_text("{ not json", encoding="utf-8")
+    report = client.source.recover_transactions()
+    assert report["requires_human"] == 1
+    # File untouched on disk.
+    assert (journal_root / "tx_bad.json").exists()
