@@ -1,5 +1,5 @@
 {
-  "finished_at": "2026-05-24T17:48:57Z",
+  "finished_at": "2026-05-24T17:54:49Z",
   "root": "/tmp/mbr-architecture-sim",
   "scenario_a": {
     "build_id": "build_003",
@@ -27,13 +27,13 @@
     "closed_marker_exists": true,
     "first_active_count": 2,
     "first_pinned_claim": "claim_packet_detailed_reviews",
-    "first_session_id": "session_7416f94c6bab4428",
+    "first_session_id": "session_98ffda1fa1464e3a",
     "resumed_active_count": 2,
     "resumed_current_claims": [
       "claim_packet_detailed_reviews",
       "claim_review_task_open"
     ],
-    "resumed_session_id": "session_5761080485eb4fdf",
+    "resumed_session_id": "session_667c9c4984ee49d1",
     "resumed_warnings": [
       "claim_quick_status_compact: Compact packets may still be required for quick status updates."
     ]
@@ -52,13 +52,13 @@
       "total_edges": 7
     },
     "session_file_exists": true,
-    "session_roundtrip_id": "session_52b8af30371b4778"
+    "session_roundtrip_id": "session_77c6ea70887d4e05"
   },
   "scenario_d": {
     "artifact_count": 180,
     "build_id": "build_004",
-    "context_seconds": 0.0532,
-    "event_append_seconds": 0.6823,
+    "context_seconds": 0.0502,
+    "event_append_seconds": 0.6211,
     "event_count": 2000,
     "ir_counts": {
       "claims": 725,
@@ -68,7 +68,7 @@
     "packet_current_count": 20,
     "packet_omitted_count": 0,
     "packet_warning_count": 0,
-    "patch_apply_seconds": 0.2928
+    "patch_apply_seconds": 0.2759
   },
-  "started_at": "2026-05-24T17:48:55Z"
+  "started_at": "2026-05-24T17:54:48Z"
 }

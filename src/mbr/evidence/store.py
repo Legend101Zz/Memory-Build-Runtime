@@ -96,13 +96,13 @@ class EvidenceStore:
                 duplicate_of=duplicate_of,
                 metadata=_metadata_with_redaction(event_input.metadata, secret_scan, original_digest, digest),
             )
-            append_jsonl(self.events_path, event)
+            append_jsonl(self.events_path, event, fsync=False)
             if digest not in hash_index:
                 had_existing_hashes = bool(hash_index)
                 hash_index[digest] = event_id
                 self._append_hash_index_entry(digest, event_id, had_existing_hashes=had_existing_hashes)
             for span in spans:
-                append_jsonl(self.spans_path, span)
+                append_jsonl(self.spans_path, span, fsync=False)
             if secret_scan.findings:
                 self.record_redaction(
                     RedactionRecord(

@@ -46,12 +46,13 @@ def read_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def append_jsonl(path: Path, value: BaseModel | dict[str, Any]) -> None:
+def append_jsonl(path: Path, value: BaseModel | dict[str, Any], *, fsync: bool = True) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(to_jsonable(value), sort_keys=True) + "\n")
         handle.flush()
-        os.fsync(handle.fileno())
+        if fsync:
+            os.fsync(handle.fileno())
 
 
 def iter_jsonl(path: Path) -> Iterator[dict[str, Any]]:
