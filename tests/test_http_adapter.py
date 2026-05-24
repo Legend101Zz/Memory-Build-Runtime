@@ -56,3 +56,38 @@ def test_error_envelope_on_internal_error(client: TestClient, monkeypatch) -> No
     body = response.json()
     assert body["error"]["code"] == "internal_error"
     assert body["error"]["request_id"].startswith("req_")
+
+
+def test_request_id_header_echoed_on_success(client: TestClient) -> None:
+    response = client.get("/health")  # health is exempt from auth
+    assert response.status_code == 200
+    assert response.headers["X-Request-Id"].startswith("req_")
+
+
+def test_request_id_header_respected_when_supplied(client: TestClient) -> None:
+    response = client.get("/health", headers={"X-Request-Id": "req_supplied_123"})
+    assert response.headers["X-Request-Id"] == "req_supplied_123"
+
+
+def test_missing_token_rejected_with_envelope(tmp_path, monkeypatch) -> None:
+    monkeypatch.delenv("MBR_HTTP_TOKEN", raising=False)
+    app = create_app(tmp_path / "memory")
+    c = TestClient(app)
+    response = c.post("/init")
+    assert response.status_code == 401
+    body = response.json()
+    assert body["error"]["code"] == "unauthorized"
+    assert "MBR_HTTP_TOKEN" in body["error"]["message"]
+
+
+def test_wrong_token_rejected_with_envelope(client: TestClient) -> None:
+    response = client.post("/init", headers={"Authorization": "Bearer wrong"})
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "unauthorized"
+
+
+def test_health_endpoint_skips_auth(client: TestClient, monkeypatch) -> None:
+    # Even with no token configured, /health works.
+    monkeypatch.delenv("MBR_HTTP_TOKEN", raising=False)
+    response = client.get("/health")
+    assert response.status_code == 200
