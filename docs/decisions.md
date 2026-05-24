@@ -59,3 +59,9 @@ Tradeoff: when the working set is empty (for example, a brand new session before
 Each call to `SourceRepository.apply_patch` writes a `SourceTransaction` JSON record under `source/journal/<tx_id>.json` and rewrites it atomically before each subsequent destructive step. On success the record is moved into `source/journal/.completed/` for audit. On crash, `mbr source recover` (and `SourceRepository.recover_transactions`) classifies each active entry as rollbackable (early stages — undo via a backup-rename of `source/branches/<branch>/artifacts.backup-<tx_id>`) or replayable (late stages — finish the remaining ref/commit/accepted-patch writes idempotently). Corrupt or unknown entries are classified `requires_human` and left untouched.
 
 Tradeoff: each successful commit now writes the journal six extra times (one per stage) and creates+removes a backup directory. That cost buys a system where a `kill -9` between any two stages converges deterministically on the next `mbr source recover`. The journal is *only* a recovery aid — it is never authoritative for source state.
+
+## D014: HTTP Bearer Auth + Structured Error Envelope
+
+The HTTP adapter uses a single bearer token from `MBR_HTTP_TOKEN`, checked at request time with `hmac.compare_digest`. The middleware is composable (`BearerTokenMiddleware`, `RequestIDMiddleware`) so future per-route auth or per-user tokens can wrap or replace it without touching routes. Every response carries `X-Request-Id`; every error response uses `{error: {code, message, request_id}}`. `mbr serve --http --allow-insecure` is the explicit opt-out for localhost-only dev.
+
+Tradeoff: a single shared secret is not multi-user. The MVP scope is "Codex CLI attaches to a single-user local server"; multi-user permissions are deferred. The middleware boundary is the seam for that future work — routes stay free of auth code.

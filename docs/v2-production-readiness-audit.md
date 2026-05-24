@@ -214,13 +214,14 @@ Current MCP adapter is a concrete local registry used by tests.
 Closed in the latest hardening pass:
 
 - HTTP has FastAPI `TestClient` integration coverage when the `http` extra is installed.
+- HTTP has bearer-token auth from `MBR_HTTP_TOKEN`, request ID propagation through `X-Request-Id`, and a structured `{error: {code, message, request_id}}` envelope.
+- `mbr serve --http` starts the HTTP adapter through uvicorn programmatically and defaults to `127.0.0.1`.
 
 Not production-ready yet:
 
-- HTTP lacks auth, rate limiting, request IDs, and structured errors.
-- HTTP smoke only verifies import, not full request/response behavior.
 - MCP is not wired as a full official SDK server process.
-- There is no server lifecycle command for HTTP/MCP in the CLI.
+- HTTP rate limiting and multi-user permissions are still deferred.
+- There is no server lifecycle command for MCP in the CLI.
 
 Exact MCP SDK gap:
 
@@ -232,7 +233,7 @@ Production bar:
 - FastAPI TestClient tests.
 - Auth story for local and remote modes.
 - Official MCP SDK process.
-- CLI commands for `mbr serve http` and `mbr serve mcp`.
+- CLI commands for `mbr serve --http` and `mbr serve --mcp`.
 
 ### 9. Harness Translators Are Shallow
 
