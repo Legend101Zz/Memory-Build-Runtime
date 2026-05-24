@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ class EvidenceStore:
 
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root)
+        self._hash_index_cache: dict[str, str] | None = None
 
     @property
     def evidence_dir(self) -> Path:
@@ -96,8 +98,9 @@ class EvidenceStore:
             )
             append_jsonl(self.events_path, event)
             if digest not in hash_index:
+                had_existing_hashes = bool(hash_index)
                 hash_index[digest] = event_id
-                atomic_write_json(self.hash_index_path, hash_index)
+                self._append_hash_index_entry(digest, event_id, had_existing_hashes=had_existing_hashes)
             for span in spans:
                 append_jsonl(self.spans_path, span)
             if secret_scan.findings:
@@ -185,6 +188,7 @@ class EvidenceStore:
             if rebuild:
                 atomic_write_json(self.hash_index_path, expected)
                 current = expected
+                self._hash_index_cache = expected
             return {
                 "ok": current == expected,
                 "rebuilt": rebuild,
@@ -195,10 +199,13 @@ class EvidenceStore:
             }
 
     def _load_or_rebuild_hash_index(self) -> dict[str, str]:
+        if self._hash_index_cache is not None:
+            return self._hash_index_cache
         index = self._read_hash_index()
         if index is None:
             index = self._build_hash_index_from_events()
             atomic_write_json(self.hash_index_path, index)
+        self._hash_index_cache = index
         return index
 
     def _read_hash_index(self) -> dict[str, str] | None:
@@ -220,6 +227,28 @@ class EvidenceStore:
             if isinstance(digest, str) and isinstance(event_id, str) and digest not in index:
                 index[digest] = event_id
         return index
+
+    def _append_hash_index_entry(self, digest: str, event_id: str, *, had_existing_hashes: bool) -> None:
+        if not self.hash_index_path.exists() or not had_existing_hashes:
+            write_json(self.hash_index_path, {digest: event_id})
+            return
+
+        self.hash_index_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.hash_index_path.open("rb+") as handle:
+            handle.seek(0, 2)
+            position = handle.tell() - 1
+            while position >= 0:
+                handle.seek(position)
+                char = handle.read(1)
+                if char not in b" \n\r\t":
+                    break
+                position -= 1
+            if position < 0 or char != b"}":
+                write_json(self.hash_index_path, self._hash_index_cache or {digest: event_id})
+                return
+            handle.truncate(position)
+            entry = f',\n  {json.dumps(digest)}: {json.dumps(event_id)}\n}}\n'
+            handle.write(entry.encode("utf-8"))
 
 
 def _metadata_with_redaction(
