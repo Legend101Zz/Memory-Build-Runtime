@@ -53,3 +53,9 @@ The MVP does not rewrite `events.jsonl`. Obvious secret formats are scanned befo
 `ContextPacketBuilder` no longer re-resolves the query against the IR to pick claims. The session working set (`active/cold/quarantine`) is now the selection surface, and the IR only hydrates claim text, status, evidence, and provenance. Sculptor `hide/pin/fold/release/verify` operations are observable in the packet output.
 
 Tradeoff: when the working set is empty (for example, a brand new session before activation), the packet will also be empty. Activation, not packet construction, is now responsible for choosing what enters the session. This makes the runtime layer the single source of truth for packet content and removes a hidden coupling to IR query heuristics.
+
+## D013: Source Commit Crash-Recovery Journal
+
+Each call to `SourceRepository.apply_patch` writes a `SourceTransaction` JSON record under `source/journal/<tx_id>.json` and rewrites it atomically before each subsequent destructive step. On success the record is moved into `source/journal/.completed/` for audit. On crash, `mbr source recover` (and `SourceRepository.recover_transactions`) classifies each active entry as rollbackable (early stages — undo via a backup-rename of `source/branches/<branch>/artifacts.backup-<tx_id>`) or replayable (late stages — finish the remaining ref/commit/accepted-patch writes idempotently). Corrupt or unknown entries are classified `requires_human` and left untouched.
+
+Tradeoff: each successful commit now writes the journal six extra times (one per stage) and creates+removes a backup directory. That cost buys a system where a `kill -9` between any two stages converges deterministically on the next `mbr source recover`. The journal is *only* a recovery aid — it is never authoritative for source state.

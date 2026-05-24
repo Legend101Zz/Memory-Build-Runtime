@@ -98,30 +98,27 @@ Production bar:
 
 ### 3. Source Commits Need Crash-Recovery Hardening
 
-Current source apply is atomic enough for local tests: validate in memory, replace branch artifacts, compile derived outputs, append commit.
+Current source apply uses a per-transaction journal under `source/journal/`. Each `SourceRepository.apply_patch` call writes a `SourceTransaction` record before every destructive step (`validated → source_written → compiled → ref_written → commit_logged → accepted_patch_written → committed`) and moves the record into `source/journal/.completed/` on success.
+
+Closed in this hardening pass:
+
+- `SourceTransaction` journal records every stage transition with atomic JSON writes.
+- `_replace_branch_artifacts` is rollback-safe via a `branch_base.backup-<tx_id>` rename; the backup is removed only after the journal records `committed`.
+- `mbr source recover [--dry-run]` (and `SourceRepository.recover_transactions`) classifies in-flight entries as rollbackable (early stages — restore the backup), replayable (late stages — finish the remaining ref/commit/accepted-patch writes idempotently), or `requires_human` (corrupt JSON, untouched on disk).
+- Replay is idempotent: `_append_commit_if_missing` scans the log before appending, and `_copy_proposed_to_accepted` uses `atomic_write_json`.
 
 Not production-ready yet:
 
-- No crash-recovery journal.
-- No fsync discipline for commit-critical files.
-- No stress tests for multiple writers or interrupted writes.
+- No fsync discipline for commit-critical files beyond what `atomic_write_json` already does.
+- No stress tests for multiple writers or interrupted writes under load.
 - Branch support exists but merge/rebase/conflict flows do not.
-- Checkout exists in code, but there is no full CLI/debug workflow around rollback.
+- Checkout exists in code, but there is no full CLI/debug workflow around diff, rollback, and explain.
 
 Production bar:
 
-- Transaction journal.
-- Recovery command.
 - Concurrent writer tests.
 - Branch merge/rebase policy.
 - CLI commands for diff, checkout, rollback, and explain failed patch.
-
-Next implementation slice:
-
-1. Before replacing branch artifacts, write `source/journal/<tx_id>.json` with patch id, branch id, old build id, next build id, and staged temp paths.
-2. After artifacts, compiled build, branch ref, and commit log are fully written, mark the journal `committed`.
-3. Add `mbr source recover` to scan incomplete journals, remove orphan temp directories, and restore the branch ref to the last committed build when needed.
-4. Add interruption tests around temp artifact directories and branch ref writes.
 
 ### 4. Artifact Kinds Share A Generic Envelope
 
@@ -327,15 +324,14 @@ Production bar:
 ### P0: Before Calling It Production
 
 1. Add CI and pre-commit quality gates.
-2. Add crash-recovery journal or recovery command for source commits.
-3. Add HTTP request tests and MCP SDK server process.
-4. Add daemon retry/repair loop using patch validation errors.
-5. Add fake HTTP provider tests plus optional live-provider tests.
-6. Implement real retention/redaction commands and secret scanning.
-7. Add schema versioning for IR.
-8. Expose sculptor and verification workflow through Python API and CLI.
-9. Fix runtime activation/session ID mismatch.
-10. Add per-kind artifact schemas or validators.
+2. Add HTTP request tests and MCP SDK server process.
+3. Add daemon retry/repair loop using patch validation errors.
+4. Add fake HTTP provider tests plus optional live-provider tests.
+5. Implement real retention/redaction commands and secret scanning.
+6. Add schema versioning for IR.
+7. Expose sculptor and verification workflow through Python API and CLI.
+8. Fix runtime activation/session ID mismatch.
+9. Add per-kind artifact schemas or validators.
 
 ### P1: Before Serious Daily Use
 
