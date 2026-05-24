@@ -281,9 +281,8 @@ def test_recovery_rolls_back_after_source_written(tmp_path: Path) -> None:
     assert report["rollbackable"] == 1
     # Branch ref still points at the parent build (we never wrote the new ref).
     assert client.source.current_build_id("main") == parent_build
-    # No artifacts from the failed patch remain in the branch tree.
-    artifacts = client.source.list_artifacts("main")
-    assert all(art.build_id == parent_build for art in artifacts)
+    # The create-artifact op was rolled back, so the branch should hold no artifacts.
+    assert client.source.list_artifacts("main") == []
 
 
 def test_recovery_replays_after_ref_written(tmp_path: Path) -> None:
@@ -310,11 +309,14 @@ def test_recovery_is_idempotent(tmp_path: Path) -> None:
 
     client = MemoryClient(tmp_path / "memory")
     client.init()
-    _simulate_partial_commit(client, "compiled")
+    entry = _simulate_partial_commit(client, "compiled")
     client.source.recover_transactions()
     second = client.source.recover_transactions()
     assert second["rollbackable"] == 0
     assert second["replayable"] == 0
+    # The replayed commit landed in the log exactly once across both recovery runs.
+    log_text = client.source.commit_log_path.read_text(encoding="utf-8")
+    assert log_text.count(entry.commit_id) == 1
 
 
 def test_recovery_dry_run_does_not_mutate(tmp_path: Path) -> None:

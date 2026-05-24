@@ -285,12 +285,10 @@ class SourceRepository:
             shutil.rmtree(tmp_dir, ignore_errors=True)
         if tx.stage == "source_written" and backup.exists():
             # Branch base currently holds the failed-commit artifacts; swap it for the backup.
+            # Safe: apply_patch removes the backup BEFORE moving its journal to .completed/,
+            # so any backup we see here belongs to a transaction that did not commit.
             if branch_base.exists():
-                aborted = branch_base.with_name(f"{branch_base.name}.aborted-{tx.tx_id}")
-                if aborted.exists():
-                    shutil.rmtree(aborted)
-                os.rename(branch_base, aborted)
-                shutil.rmtree(aborted, ignore_errors=True)
+                shutil.rmtree(branch_base)
             os.rename(backup, branch_base)
         store.discard(tx.tx_id)
 
