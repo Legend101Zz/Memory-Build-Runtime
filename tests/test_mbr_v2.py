@@ -686,7 +686,7 @@ def test_secret_scanning_redacts_before_evidence_append(tmp_path):
     assert next(iter(redactions.values())).event_id == event.id
 
 
-def test_http_adapter_with_testclient_when_installed(tmp_path):
+def test_http_adapter_with_testclient_when_installed(tmp_path, monkeypatch):
     try:
         from fastapi.testclient import TestClient
     except ModuleNotFoundError:
@@ -694,11 +694,14 @@ def test_http_adapter_with_testclient_when_installed(tmp_path):
 
     from mbr.adapters.http import create_app
 
+    monkeypatch.setenv("MBR_HTTP_TOKEN", "test-token")
     http = TestClient(create_app(tmp_path / ".memory"))
+    auth = {"Authorization": "Bearer test-token"}
     assert http.get("/health").json() == {"status": "ok"}
-    assert http.post("/init").status_code == 200
+    assert http.post("/init", headers=auth).status_code == 200
     event_response = http.post(
         "/events",
+        headers=auth,
         json={"kind": "user_msg", "content": "User prefers compact packets", "source_pointer": "http:test"},
     )
     assert event_response.status_code == 200

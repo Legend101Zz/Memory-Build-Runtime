@@ -33,6 +33,8 @@ def to_envelope(exc: BaseException, request_id: str) -> tuple[int, ErrorEnvelope
         return 400, ErrorEnvelope(error=ErrorBody(code="validation_failure", message=str(exc), request_id=request_id))
     if isinstance(exc, NotFound):
         return 404, ErrorEnvelope(error=ErrorBody(code="not_found", message=str(exc), request_id=request_id))
+    if isinstance(exc, FileNotFoundError):
+        return 404, ErrorEnvelope(error=ErrorBody(code="not_found", message=str(exc), request_id=request_id))
     if isinstance(exc, ConcurrencyFailure):
         return 409, ErrorEnvelope(error=ErrorBody(code="concurrency_failure", message=str(exc), request_id=request_id))
     if isinstance(exc, AdapterUnavailable):

@@ -10,7 +10,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from mbr.adapters.http.errors import ErrorBody, ErrorEnvelope
+from mbr.adapters.http.errors import ErrorBody, ErrorEnvelope, to_envelope
 from mbr.core.ids import new_id
 
 request_id_var: ContextVar[str] = ContextVar("request_id_var", default="req_unset")
@@ -24,6 +24,9 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
         token = request_id_var.set(request_id)
         try:
             response = await call_next(request)
+        except Exception as exc:
+            status_code, envelope = to_envelope(exc, request_id)
+            response = JSONResponse(status_code=status_code, content=envelope.model_dump(mode="json"))
         finally:
             request_id_var.reset(token)
         response.headers["X-Request-Id"] = request_id
