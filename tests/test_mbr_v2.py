@@ -149,6 +149,34 @@ def test_cli_evidence_audit_rebuilds_hash_index(tmp_path):
     assert client.evidence.hash_index_path.exists()
 
 
+def test_cli_inspect_build_packet_and_session(tmp_path):
+    from typer.testing import CliRunner
+
+    from mbr.adapters.cli.app import app
+
+    root = tmp_path / ".memory"
+    client = _client(root)
+    event = client.submit_event(EventInput(kind="user_msg", content="User prefers inspectable sandboxes", source_pointer="test:inspect"))
+    client.apply_patch(_create_user_patch(client, event.id, event.observed_at))
+
+    runner = CliRunner()
+    build_result = runner.invoke(app, ["inspect", "build", "--root", str(root)])
+    assert build_result.exit_code == 0, build_result.output
+    assert '"build_id": "build_002"' in build_result.output
+    assert '"event_count": 1' in build_result.output
+
+    packet_result = runner.invoke(app, ["inspect", "packet", "--root", str(root), "--intent", "inspectable sandboxes"])
+    assert packet_result.exit_code == 0, packet_result.output
+    assert '"current_claim_ids"' in packet_result.output
+
+    session = client.open_session("inspectable sandboxes", agent_id="test")
+    client.request_context(session.id)
+    session_result = runner.invoke(app, ["inspect", "session", "--root", str(root), "--id", session.id])
+    assert session_result.exit_code == 0, session_result.output
+    assert f'"session_id": "{session.id}"' in session_result.output
+    assert '"active_count"' in session_result.output
+
+
 def test_patch_ops_commit_compiler_ir_runtime_supersede_flow(tmp_path):
     client = _client(tmp_path / ".memory")
     event_1 = client.submit_event(EventInput(kind="user_msg", content="User prefers light mode", source_pointer="test:turn1"))

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
 
 import typer
@@ -26,6 +27,7 @@ daemon_app = typer.Typer(help="Daemon/proposer commands")
 session_app = typer.Typer(help="Runtime session commands")
 source_app = typer.Typer(help="Source repository commands")
 serve_app = typer.Typer(help="Long-running server commands")
+inspect_app = typer.Typer(help="Inspect build, packet, and session state")
 
 app.add_typer(event_app, name="event")
 app.add_typer(evidence_app, name="evidence")
@@ -35,6 +37,7 @@ app.add_typer(daemon_app, name="daemon")
 app.add_typer(session_app, name="session")
 app.add_typer(source_app, name="source")
 app.add_typer(serve_app, name="serve")
+app.add_typer(inspect_app, name="inspect")
 console = Console()
 
 
@@ -120,6 +123,68 @@ def source_recover(
 ) -> None:
     report = MemoryClient(root).recover_source_transactions(dry_run=dry_run)
     console.print(json.dumps(report, indent=2, sort_keys=True))
+
+
+@inspect_app.command("build")
+def inspect_build(root: Path = typer.Option(Path(".memory")), build: str | None = typer.Option(None, "--build")) -> None:
+    client = MemoryClient(root)
+    build_id = build or client.source.current_build_id()
+    artifacts = client.source.list_artifacts(build=build_id)
+    artifact_counts = dict(sorted(Counter(artifact.kind for artifact in artifacts).items()))
+    ir_path = client.ir.db_path(build_id)
+    report = {
+        "build_id": build_id,
+        "artifact_count": len(artifacts),
+        "artifact_counts": artifact_counts,
+        "event_count": len(client.evidence.load_events()),
+        "ir_path": str(ir_path),
+        "ir_exists": ir_path.exists(),
+    }
+    console.out(json.dumps(report, indent=2, sort_keys=True))
+
+
+@inspect_app.command("packet")
+def inspect_packet(
+    intent: str = typer.Option(..., "--intent"),
+    root: Path = typer.Option(Path(".memory")),
+    budget_tokens: int = typer.Option(4000, "--budget-tokens"),
+) -> None:
+    packet = MemoryClient(root).context(intent, budget_tokens=budget_tokens, agent_id="inspect")
+    report = {
+        "build_id": packet.build_id,
+        "session_id": packet.task_session_id,
+        "current_claim_ids": [claim.claim_id for claim in packet.current_claims],
+        "active_constraint_count": len(packet.active_constraints),
+        "warnings": packet.warnings,
+        "verification_required": packet.verification_required,
+        "omitted_claim_ids": [claim.claim_id for claim in packet.omitted_but_reachable],
+    }
+    console.out(json.dumps(report, indent=2, sort_keys=True))
+
+
+@inspect_app.command("session")
+def inspect_session(
+    session_id: str = typer.Option(..., "--id"),
+    root: Path = typer.Option(Path(".memory")),
+) -> None:
+    from mbr.runtime.service import Runtime
+
+    session = Runtime(root).load_session(session_id)
+    report = {
+        "session_id": session.id,
+        "agent_id": session.agent_id,
+        "build_id": session.build_id,
+        "goal": session.task_frame.goal,
+        "intent": session.task_frame.intent,
+        "active_count": len(session.active),
+        "cold_count": len(session.cold),
+        "quarantine_count": len(session.quarantine),
+        "hidden_count": len(session.hidden),
+        "verification_queue_count": len(session.verification_queue),
+        "opened_at": session.opened_at,
+        "last_packet_at": session.last_packet_at,
+    }
+    console.out(json.dumps(report, indent=2, sort_keys=True))
 
 
 @serve_app.callback(invoke_without_command=True)
