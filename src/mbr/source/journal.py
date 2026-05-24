@@ -6,10 +6,11 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from mbr.core.ids import slugify
 from mbr.core.jsonio import atomic_write_json, read_json
+from mbr.source.models import StrictModel
 
 TransactionStage = Literal[
     "validated",
@@ -23,10 +24,8 @@ TransactionStage = Literal[
 STAGE_ORDER: tuple[TransactionStage, ...] = get_args(TransactionStage)
 
 
-class SourceTransaction(BaseModel):
+class SourceTransaction(StrictModel):
     """A single in-flight source commit transaction."""
-
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
 
     tx_id: str
     patch_id: str
@@ -46,6 +45,10 @@ class SourceTransaction(BaseModel):
     def advance(self, stage: TransactionStage, now_iso: str) -> "SourceTransaction":
         if stage not in STAGE_ORDER:
             raise ValueError(f"Unknown transaction stage: {stage}")
+        if STAGE_ORDER.index(stage) <= STAGE_ORDER.index(self.stage):
+            raise ValueError(
+                f"Cannot advance from {self.stage!r} to {stage!r}: stages are forward-only"
+            )
         return self.model_copy(update={"stage": stage, "last_updated_at": now_iso})
 
 

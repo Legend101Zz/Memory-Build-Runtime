@@ -34,8 +34,7 @@ def test_journal_round_trips_active_transaction(tmp_path: Path) -> None:
     store.write(tx)
     loaded = list(store.iter_active())
     assert len(loaded) == 1
-    assert loaded[0].tx_id == tx.tx_id
-    assert loaded[0].stage == "validated"
+    assert loaded[0] == tx
 
 
 def test_journal_advance_overwrites_atomically(tmp_path: Path) -> None:
@@ -71,3 +70,30 @@ def test_journal_ignores_completed_subdir(tmp_path: Path) -> None:
 def test_invalid_stage_raises(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         _make_tx().advance("not_a_stage", "2026-05-24T00:00:00Z")  # type: ignore[arg-type]
+
+
+def test_journal_discard_removes_entry(tmp_path: Path) -> None:
+    store = JournalStore(tmp_path)
+    store.write(_make_tx())
+    assert len(list(store.iter_active())) == 1
+    store.discard("tx_test_0001")
+    assert list(store.iter_active()) == []
+
+
+def test_journal_discard_missing_is_noop(tmp_path: Path) -> None:
+    store = JournalStore(tmp_path)
+    # No write first; discard should not raise.
+    store.discard("tx_does_not_exist")
+    assert list(store.iter_active()) == []
+
+
+def test_advance_rejects_backward_transition() -> None:
+    tx = _make_tx().advance("compiled", "2026-05-24T00:00:01Z")
+    with pytest.raises(ValueError, match="forward-only"):
+        tx.advance("validated", "2026-05-24T00:00:02Z")
+
+
+def test_advance_rejects_same_stage() -> None:
+    tx = _make_tx()  # stage="validated"
+    with pytest.raises(ValueError, match="forward-only"):
+        tx.advance("validated", "2026-05-24T00:00:02Z")
