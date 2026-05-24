@@ -42,7 +42,7 @@ class SourceTransaction(StrictModel):
     created_at: str
     last_updated_at: str
 
-    def advance(self, stage: TransactionStage, now_iso: str) -> "SourceTransaction":
+    def advance(self, stage: TransactionStage, now_iso: str) -> SourceTransaction:
         if stage not in STAGE_ORDER:
             raise ValueError(f"Unknown transaction stage: {stage}")
         if STAGE_ORDER.index(stage) <= STAGE_ORDER.index(self.stage):

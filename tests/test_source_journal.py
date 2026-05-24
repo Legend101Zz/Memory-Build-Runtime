@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from mbr.core.ids import build_id, new_id
+from mbr.core.time import now_iso
 from mbr.source.journal import JournalStore, SourceTransaction
+from mbr.source.models import ARTIFACT_KIND_DIRS, Artifact, ArtifactDraft, ArtifactPatch, Claim, CreateArtifactOp
+from mbr.source.repository import SourceRepository
 
 
 def _make_tx(tx_id: str = "tx_test_0001") -> SourceTransaction:
@@ -100,14 +105,6 @@ def test_advance_rejects_same_stage() -> None:
         tx.advance("validated", "2026-05-24T00:00:02Z")
 
 
-import shutil
-
-from mbr.core.ids import new_id, build_id
-from mbr.core.time import now_iso
-from mbr.source.models import ARTIFACT_KIND_DIRS, Artifact, ArtifactDraft
-from mbr.source.repository import SourceRepository
-
-
 def _seed_repo(tmp_path: Path) -> SourceRepository:
     repo = SourceRepository(tmp_path / "memory")
     repo.init()
@@ -148,17 +145,9 @@ def test_replace_branch_artifacts_no_backup_when_branch_missing(tmp_path: Path) 
     assert not backup.exists()
 
 
+# TODO: extract to a conftest helper once a third caller exists.
 def _create_user_patch_inline(client: Any, event_id: str, observed_at: str) -> Any:
     """Inline equivalent of test_mbr_v2._create_user_patch for cross-file use."""
-    from mbr.core.ids import new_id
-    from mbr.core.time import now_iso
-    from mbr.source.models import (
-        ArtifactDraft,
-        ArtifactPatch,
-        Claim,
-        CreateArtifactOp,
-    )
-
     return ArtifactPatch(
         patch_id=new_id("patch"),
         parent_build_id=client.source.current_build_id(),
@@ -209,3 +198,7 @@ def test_apply_patch_still_succeeds_with_backup_rename(tmp_path: Path) -> None:
     )
     commit = client.apply_patch(_create_user_patch_inline(client, event.id, event.observed_at))
     assert commit.build_id == build_id(2)
+    # Backup is created (Task 3 will clean it; for now confirm the backup-rename ran).
+    branch_dir = client.source._branch_artifacts_dir("main")
+    backups = list(branch_dir.parent.glob(f"{branch_dir.name}.backup-*"))
+    assert len(backups) >= 1
