@@ -65,3 +65,9 @@ Tradeoff: each successful commit now writes the journal six extra times (one per
 The HTTP adapter uses a single bearer token from `MBR_HTTP_TOKEN`, checked at request time with `hmac.compare_digest`. The middleware is composable (`BearerTokenMiddleware`, `RequestIDMiddleware`) so future per-route auth or per-user tokens can wrap or replace it without touching routes. Every response carries `X-Request-Id`; every error response uses `{error: {code, message, request_id}}`. `mbr serve --http --allow-insecure` is the explicit opt-out for localhost-only dev.
 
 Tradeoff: a single shared secret is not multi-user. The MVP scope is "Codex CLI attaches to a single-user local server"; multi-user permissions are deferred. The middleware boundary is the seam for that future work — routes stay free of auth code.
+
+## D015: Official MCP SDK Stdio Server Over The Existing Registry
+
+The MCP adapter keeps `MCPToolRegistry` as the pure-Python execution boundary and wraps it with the official Python MCP SDK only in `create_mcp_sdk_server` / `run_mcp_stdio_server`. The SDK dependency stays optional under the `mcp` extra, and imports are lazy so core installs can still use the CLI, API, and registry tests without the SDK installed.
+
+Tradeoff: P0-C implements stdio because that is the local single-user path expected by Claude Code-style MCP clients. SSE/socket serving, richer tool metadata, and real client attach verification are deferred to sandbox hardening docs rather than pushed into core behavior now.

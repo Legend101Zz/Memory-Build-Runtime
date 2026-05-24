@@ -17,6 +17,7 @@ For the current production gap list, see `docs/v2-production-readiness-audit.md`
 - fake daemon proposer plus concrete provider adapters for hosted OpenAI, OpenRouter, generic OpenAI-compatible APIs, and local model servers such as Ollama
 - daemon config through `MBR_DAEMON_*` environment variables, OpenRouter env vars, CLI flags, backend listing, redacted config checks, provider fake transports, bounded validation repair, and failed proposal persistence
 - `mbr serve --http` runs uvicorn programmatically with bearer-token middleware (`MBR_HTTP_TOKEN`), per-request `X-Request-Id` propagation, and a structured `{error: {code, message, request_id}}` envelope; `/health` is exempt from auth; `--allow-insecure` allows localhost dev without a token
+- `mbr serve --mcp` runs the official MCP Python SDK server over stdio, exposing the existing five registry tools with SDK tool schemas while keeping the pure-Python registry available for local tests
 - CLI, Python API, HTTP adapter boundary, MCP registry, generic/Codex/Claude Code/Aider/SWE-agent translators
 - dogfood command and report generation
 - pytest coverage for the main failure catalog mechanisms
@@ -26,7 +27,7 @@ For the current production gap list, see `docs/v2-production-readiness-audit.md`
 - live provider calls are implemented but skipped by default; optional tests require credentials and `MBR_RUN_LIVE_PROVIDER_TESTS=1`
 - Anthropic tool-use proposer remains a boundary, not a live client
 - HTTP rate limiting and multi-user permissions remain future work; auth is bearer-token only (single shared secret per server)
-- MCP adapter has a concrete registry; full SDK server process wiring is the next slice (P0-C)
+- MCP stdio serving is wired; SSE/socket serving, richer tool metadata, and client-specific setup verification remain future work
 - crash-recovery journal and `mbr source recover` ship; fsync discipline tuning, concurrent-writer stress tests, branch merge/rebase semantics, and full diff/rollback/explain CLI remain future work
 - split/merge ArtifactOps are still designed but deferred
 - static code verification is represented by verification flags and source spans, not LSP-backed proof

@@ -209,24 +209,24 @@ Production bar:
 
 Current HTTP adapter imports FastAPI only when installed and exposes basic endpoints.
 
-Current MCP adapter is a concrete local registry used by tests.
+Current MCP adapter is a concrete local registry used by tests and an official MCP SDK stdio server process.
 
 Closed in the latest hardening pass:
 
 - HTTP has FastAPI `TestClient` integration coverage when the `http` extra is installed.
 - HTTP has bearer-token auth from `MBR_HTTP_TOKEN`, request ID propagation through `X-Request-Id`, and a structured `{error: {code, message, request_id}}` envelope.
 - `mbr serve --http` starts the HTTP adapter through uvicorn programmatically and defaults to `127.0.0.1`.
+- `mbr serve --mcp` starts the official MCP Python SDK server over stdio with the same five MBR tools exposed through SDK tool declarations.
 
 Not production-ready yet:
 
-- MCP is not wired as a full official SDK server process.
 - HTTP rate limiting and multi-user permissions are still deferred.
-- There is no server lifecycle command for MCP in the CLI.
+- MCP SSE/socket serving, client-specific config verification, and richer tool metadata are still deferred.
 
 Exact MCP SDK gap:
 
-- The current adapter is a pure Python registry with deterministic tool calls for tests.
-- The remaining work is to wrap that registry in an official MCP stdio/SSE server process, map tool schemas to SDK declarations, add lifecycle commands, and add SDK-level integration tests.
+- The current adapter keeps the pure Python registry as the execution surface and wraps it in an official SDK stdio server.
+- Remaining MCP hardening is operational: verify real Claude Code attachment, add richer schemas/descriptions where useful, and decide whether SSE/socket serving is needed.
 
 Production bar:
 
