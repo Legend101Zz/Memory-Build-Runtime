@@ -112,7 +112,8 @@ uvicorn "mbr.adapters.http.app:create_app()" --factory
 - [Production Readiness Audit](docs/v2-production-readiness-audit.md)
 - [Next Session Production Prompt](docs/next-session-production-prompt.md)
 - [Architecture Review](docs/architecture-review/architecture-review.md)
-- [Architecture Review Next-Session Plan](docs/architecture-review/next-session-execution-plan.md)
+- [Architecture Gap Analysis](docs/architecture-review/gap-analysis.md)
+- [Architecture Simulation Findings](docs/architecture-review/simulation-findings.md)
 
 ## Repository Hygiene
 

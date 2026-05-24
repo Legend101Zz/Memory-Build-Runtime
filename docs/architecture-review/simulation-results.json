@@ -1,5 +1,5 @@
 {
-  "finished_at": "2026-05-23T12:50:03Z",
+  "finished_at": "2026-05-24T13:50:15Z",
   "root": "/tmp/mbr-architecture-sim",
   "scenario_a": {
     "build_id": "build_003",
@@ -19,26 +19,22 @@
       "claim_packet_compact"
     ],
     "packet_warnings": [
-      "Source verification required before high-risk use.",
       "claim_quick_status_compact: Compact packets may still be required for quick status updates."
     ],
-    "verification_required": [
-      "claim_quick_status_compact"
-    ]
+    "verification_required": []
   },
   "scenario_b": {
     "closed_marker_exists": true,
     "first_active_count": 2,
     "first_pinned_claim": "claim_packet_detailed_reviews",
-    "first_session_id": "session_3324ea5a88f84ab2",
+    "first_session_id": "session_6c165218433f4350",
     "resumed_active_count": 2,
     "resumed_current_claims": [
       "claim_packet_detailed_reviews",
       "claim_review_task_open"
     ],
-    "resumed_session_id": "session_6c5642efda614465",
+    "resumed_session_id": "session_d87284cdda5b4d58",
     "resumed_warnings": [
-      "Source verification required before high-risk use.",
       "claim_quick_status_compact: Compact packets may still be required for quick status updates."
     ]
   },
@@ -56,13 +52,13 @@
       "total_edges": 7
     },
     "session_file_exists": true,
-    "session_roundtrip_id": "session_510c997299de43ea"
+    "session_roundtrip_id": "session_34a40637141344e6"
   },
   "scenario_d": {
     "artifact_count": 180,
     "build_id": "build_004",
-    "context_seconds": 0.0645,
-    "event_append_seconds": 7.1669,
+    "context_seconds": 0.052,
+    "event_append_seconds": 7.0468,
     "event_count": 2000,
     "ir_counts": {
       "claims": 725,
@@ -72,7 +68,7 @@
     "packet_current_count": 20,
     "packet_omitted_count": 0,
     "packet_warning_count": 0,
-    "patch_apply_seconds": 0.3223
+    "patch_apply_seconds": 0.2735
   },
-  "started_at": "2026-05-23T12:49:55Z"
+  "started_at": "2026-05-24T13:50:08Z"
 }
