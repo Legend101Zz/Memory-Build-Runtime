@@ -19,6 +19,7 @@ from mbr.source.models import ArtifactPatch
 
 app = typer.Typer(help="Memory Build Runtime v2")
 event_app = typer.Typer(help="Evidence event commands")
+evidence_app = typer.Typer(help="Evidence maintenance commands")
 patch_app = typer.Typer(help="ArtifactPatch commands")
 ir_app = typer.Typer(help="IR commands")
 daemon_app = typer.Typer(help="Daemon/proposer commands")
@@ -27,6 +28,7 @@ source_app = typer.Typer(help="Source repository commands")
 serve_app = typer.Typer(help="Long-running server commands")
 
 app.add_typer(event_app, name="event")
+app.add_typer(evidence_app, name="evidence")
 app.add_typer(patch_app, name="patch")
 app.add_typer(ir_app, name="ir")
 app.add_typer(daemon_app, name="daemon")
@@ -74,6 +76,12 @@ def list_events(root: Path = typer.Option(Path(".memory"))) -> None:
 def list_redactions(root: Path = typer.Option(Path(".memory"))) -> None:
     redactions = MemoryClient(root).evidence.load_redactions()
     console.print(json.dumps([record.model_dump(mode="json") for record in redactions.values()], indent=2, sort_keys=True))
+
+
+@evidence_app.command("audit")
+def audit_evidence(root: Path = typer.Option(Path(".memory"))) -> None:
+    report = MemoryClient(root).evidence.audit_hash_index(rebuild=True)
+    console.out(json.dumps(report, indent=2, sort_keys=True))
 
 
 @event_app.command("redact-record")

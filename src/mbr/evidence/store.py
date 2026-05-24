@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from mbr.core.errors import ValidationFailure
 from mbr.core.ids import content_hash, new_id
-from mbr.core.jsonio import append_jsonl, iter_jsonl, write_json
+from mbr.core.jsonio import append_jsonl, atomic_write_json, iter_jsonl, read_json, write_json
 from mbr.core.locks import writer_lock
 from mbr.core.time import now_iso
 from mbr.evidence.models import BlobKind, BlobRecord, EventInput, EvidenceEvent, RedactionRecord, RetentionPolicy, SourceSpan
@@ -43,11 +44,17 @@ class EvidenceStore:
     def redactions_path(self) -> Path:
         return self.evidence_dir / "redactions.jsonl"
 
+    @property
+    def hash_index_path(self) -> Path:
+        return self.evidence_dir / "hash-index.json"
+
     def init(self) -> None:
         self.blob_dir.mkdir(parents=True, exist_ok=True)
         for path in [self.events_path, self.spans_path, self.blob_index_path, self.redactions_path]:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch(exist_ok=True)
+        if not self.hash_index_path.exists():
+            write_json(self.hash_index_path, {})
         write_json(self.root / "config" / "retention-policy.json", RetentionPolicy())
 
     def append_event(self, event_input: EventInput) -> EvidenceEvent:
@@ -61,7 +68,8 @@ class EvidenceStore:
             original_digest = content_hash(event_input.content)
             content = secret_scan.content
             digest = content_hash(content)
-            duplicate_of = self.find_event_by_hash(digest)
+            hash_index = self._load_or_rebuild_hash_index()
+            duplicate_of = hash_index.get(digest)
             event_id = new_id("event")
             spans: list[SourceSpan] = []
             for span in event_input.spans:
@@ -87,6 +95,9 @@ class EvidenceStore:
                 metadata=_metadata_with_redaction(event_input.metadata, secret_scan, original_digest, digest),
             )
             append_jsonl(self.events_path, event)
+            if digest not in hash_index:
+                hash_index[digest] = event_id
+                atomic_write_json(self.hash_index_path, hash_index)
             for span in spans:
                 append_jsonl(self.spans_path, span)
             if secret_scan.findings:
@@ -148,10 +159,7 @@ class EvidenceStore:
         return {item["id"]: BlobRecord.model_validate(item) for item in iter_jsonl(self.blob_index_path)}
 
     def find_event_by_hash(self, digest: str) -> str | None:
-        for item in iter_jsonl(self.events_path):
-            if item.get("content_hash") == digest:
-                return str(item["id"])
-        return None
+        return self._load_or_rebuild_hash_index().get(digest)
 
     def event_exists(self, event_id: str) -> bool:
         return event_id in self.load_events()
@@ -162,6 +170,56 @@ class EvidenceStore:
 
     def load_redactions(self) -> dict[str, RedactionRecord]:
         return {item["id"]: RedactionRecord.model_validate(item) for item in iter_jsonl(self.redactions_path)}
+
+    def rebuild_hash_index(self) -> dict[str, str]:
+        with writer_lock(self.root):
+            index = self._build_hash_index_from_events()
+            atomic_write_json(self.hash_index_path, index)
+            return index
+
+    def audit_hash_index(self, *, rebuild: bool = True) -> dict[str, Any]:
+        with writer_lock(self.root):
+            expected = self._build_hash_index_from_events()
+            current = self._read_hash_index()
+            matched_before = current == expected
+            if rebuild:
+                atomic_write_json(self.hash_index_path, expected)
+                current = expected
+            return {
+                "ok": current == expected,
+                "rebuilt": rebuild,
+                "matched_before": matched_before,
+                "event_count": sum(1 for _ in iter_jsonl(self.events_path)),
+                "indexed_hash_count": len(expected),
+                "path": str(self.hash_index_path),
+            }
+
+    def _load_or_rebuild_hash_index(self) -> dict[str, str]:
+        index = self._read_hash_index()
+        if index is None:
+            index = self._build_hash_index_from_events()
+            atomic_write_json(self.hash_index_path, index)
+        return index
+
+    def _read_hash_index(self) -> dict[str, str] | None:
+        if not self.hash_index_path.exists():
+            return None
+        try:
+            payload = read_json(self.hash_index_path)
+        except Exception:
+            return None
+        if not all(isinstance(key, str) and isinstance(value, str) for key, value in payload.items()):
+            return None
+        return dict(payload)
+
+    def _build_hash_index_from_events(self) -> dict[str, str]:
+        index: dict[str, str] = {}
+        for item in iter_jsonl(self.events_path):
+            digest = item.get("content_hash")
+            event_id = item.get("id")
+            if isinstance(digest, str) and isinstance(event_id, str) and digest not in index:
+                index[digest] = event_id
+        return index
 
 
 def _metadata_with_redaction(

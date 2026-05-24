@@ -116,6 +116,39 @@ def test_evidence_append_spans_blobs_and_dedupe_hash(tmp_path):
     assert client.evidence.load_blobs()[blob.id].content_hash == blob.content_hash
 
 
+def test_evidence_hash_index_is_derived_and_rebuildable(tmp_path):
+    client = _client(tmp_path / ".memory")
+    event = client.submit_event(EventInput(kind="document", content="Derived hash index.", source_pointer="test:index"))
+    duplicate = client.submit_event(EventInput(kind="document", content="Derived hash index.", source_pointer="test:index"))
+
+    index_path = client.evidence.hash_index_path
+    assert index_path.exists()
+    assert duplicate.duplicate_of == event.id
+
+    index_path.unlink()
+    report = client.evidence.audit_hash_index(rebuild=True)
+    assert report["ok"] is True
+    assert report["rebuilt"] is True
+    assert report["event_count"] == 2
+    assert report["indexed_hash_count"] == 1
+    assert index_path.exists()
+
+
+def test_cli_evidence_audit_rebuilds_hash_index(tmp_path):
+    from typer.testing import CliRunner
+
+    from mbr.adapters.cli.app import app
+
+    client = _client(tmp_path / ".memory")
+    client.submit_event(EventInput(kind="document", content="CLI audit rebuilds.", source_pointer="test:index"))
+    client.evidence.hash_index_path.unlink()
+
+    result = CliRunner().invoke(app, ["evidence", "audit", "--root", str(tmp_path / ".memory")])
+    assert result.exit_code == 0, result.output
+    assert '"ok": true' in result.output
+    assert client.evidence.hash_index_path.exists()
+
+
 def test_patch_ops_commit_compiler_ir_runtime_supersede_flow(tmp_path):
     client = _client(tmp_path / ".memory")
     event_1 = client.submit_event(EventInput(kind="user_msg", content="User prefers light mode", source_pointer="test:turn1"))
