@@ -237,6 +237,20 @@ Production bar:
 - Official MCP SDK process.
 - CLI commands for `mbr serve --http` and `mbr serve --mcp`.
 
+### 8a. Sandbox Inspection
+
+Closed in the latest hardening pass:
+
+- `mbr inspect build` summarizes the current or selected build, artifact counts, event count, and IR database path.
+- `mbr inspect packet --intent ...` generates a compact context-packet summary through the runtime-led packet path.
+- `mbr inspect session --id ...` summarizes active/cold/quarantine counts, hidden state, verification queue size, and packet timestamps for an existing runtime session.
+- `docs/sandbox-quickstart.md` now covers install, HTTP, MCP, evidence audit, inspect commands, and remaining real-client verification.
+
+Not production-ready yet:
+
+- Inspect output is compact JSON only; richer human views can wait for dogfood feedback.
+- Real Codex HTTP attachment and real Claude Code MCP attachment still need live local verification.
+
 ### 9. Harness Translators Are Shallow
 
 Current translators normalize common shapes for generic, Codex, Claude Code, Aider, and SWE-agent style events.

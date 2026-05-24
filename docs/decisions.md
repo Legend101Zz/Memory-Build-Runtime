@@ -76,4 +76,10 @@ Tradeoff: P0-C implements stdio because that is the local single-user path expec
 
 Evidence duplicate detection now uses `evidence/hash-index.json`, a derived mapping from content hash to the first event ID that carried that hash. `EvidenceStore.append_event` loads or rebuilds the index under the writer lock, consults it for `duplicate_of`, appends the event to `events.jsonl`, and incrementally updates the derived index. `mbr evidence audit` rebuilds and verifies the index from append-only evidence.
 
-Tradeoff: the index is a performance cache, not source truth. It can be deleted or rebuilt from `events.jsonl`; audit is the repair path. The implementation keeps appends fast enough for the sandbox scale target, while broader evidence integrity checks for spans, blobs, and redaction records remain future work.
+Tradeoff: the index is a performance cache, not source truth. It can be deleted or rebuilt from `events.jsonl`; audit is the repair path. Evidence event and span appends do not force `fsync` per event because that made the sandbox scale target unstable; the append-only log plus rebuildable audit path remain the local MVP recovery story. Broader evidence integrity checks for spans, blobs, and redaction records remain future work.
+
+## D017: Compact JSON Inspect Commands For Sandbox Observation
+
+The sandbox inspection commands are CLI adapters over existing APIs: `mbr inspect build` reads source/evidence/IR state, `mbr inspect packet` uses the runtime-led packet path, and `mbr inspect session` reads an existing runtime session file through the runtime service. They return compact JSON so users can pipe, diff, and paste outputs while dogfooding.
+
+Tradeoff: `inspect packet` may create a runtime session because packet generation is intentionally runtime-led. Richer human dashboards and read-only dry packet previews are deferred until real sandbox use shows what views are worth maintaining.

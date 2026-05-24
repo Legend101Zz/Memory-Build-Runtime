@@ -159,9 +159,9 @@ Observed results:
 {
   "event_count": 2000,
   "artifact_count": 180,
-  "event_append_seconds": 0.6823,
-  "patch_apply_seconds": 0.2928,
-  "context_seconds": 0.0532,
+  "event_append_seconds": 0.6211,
+  "patch_apply_seconds": 0.2759,
+  "context_seconds": 0.0502,
   "ir_counts": {
     "claims": 725,
     "entities": 182,

@@ -4,7 +4,7 @@ Use this prompt to brief the next session. You are continuing from `main` after 
 
 Everything below is sequenced toward that goal. Hardening items that are not in the sandbox critical path are explicitly deferred.
 
-Update: P0-A through P0-D have landed. The next sandbox-critical slice is P0-E: inspect commands plus the fuller sandbox quickstart.
+Update: P0-A through P0-E have landed. The next sandbox-critical work is real-client verification: point Codex CLI at HTTP, point Claude Code at MCP stdio, and refine docs/config from what actually happens.
 
 ## Where We Are
 
@@ -41,7 +41,7 @@ Concrete definition of "done enough to dogfood on real work":
 2. **Auth on both surfaces.** HTTP uses a bearer token from `MBR_HTTP_TOKEN`. MCP runs over the official Python SDK with stdio or local socket — whatever the SDK recommends for a single-user local install.
 3. **Codex CLI can attach via HTTP.** Document the exact env vars / config to point Codex at `http://127.0.0.1:<port>` with the bearer token, and confirm the harness translator round-trips `submit_event` and `request_context` calls during a real session.
 4. **Claude Code can attach via MCP.** Add a `.mcp.json` snippet to the repo (or document the user-level config) that exposes `mbr` as an MCP server, with the five existing tools surfaced.
-5. **The sandbox is inspectable while it runs.** Add `mbr inspect build`, `mbr inspect packet`, `mbr inspect session` so the user can watch a session evolve in another terminal. Lean on existing IR queries — do not invent new state.
+5. **The sandbox is inspectable while it runs.** `mbr inspect build`, `mbr inspect packet`, and `mbr inspect session` let the user watch build/runtime state in another terminal.
 6. **The sandbox is recoverable.** A mid-write crash on a real coding session must not leave the source tree wedged. Source commits flow through a journal with `mbr source recover`.
 7. **The sandbox is honest about scale.** Evidence append no longer scans the JSONL on every event. 2k events should append in <1s, not 7s.
 8. **One quickstart doc.** `docs/sandbox-quickstart.md` shows the user how to: install, init a memory root, start the server, point Codex at it, point Claude Code at it, and inspect what's growing.
@@ -77,11 +77,11 @@ Touches `src/mbr/adapters/mcp/`. Add the official `mcp` Python SDK as an **optio
 
 ### P0-D — Evidence hash index *(done)*
 
-Added derived `evidence/hash-index.json`. `EvidenceStore.append_event` consults the index under the existing writer lock; on miss, appends and updates the index. The index is rebuildable from `events.jsonl` and never authoritative. `mbr evidence audit` rebuilds and verifies it. `make architecture-sim` now records 2,000 event appends at 0.6823s.
+Added derived `evidence/hash-index.json`. `EvidenceStore.append_event` consults the index under the existing writer lock; on miss, appends and updates the index. The index is rebuildable from `events.jsonl` and never authoritative. `mbr evidence audit` rebuilds and verifies it. `make architecture-sim` now records 2,000 event appends at 0.6211s.
 
-### P0-E — Inspect commands + sandbox quickstart *(blocks "sandbox is inspectable")*
+### P0-E — Inspect commands + sandbox quickstart *(done)*
 
-Add three commands to the CLI: `mbr inspect build [--build BUILD]`, `mbr inspect packet --intent ...`, `mbr inspect session --id ...`. Each should print a compact human-readable view backed by existing IR/runtime queries — no new state. Write `docs/sandbox-quickstart.md` covering: install, `mbr init`, `mbr serve --http --mcp`, Codex setup, Claude Code setup, sample dogfood loop, how to read what grew.
+Added three commands to the CLI: `mbr inspect build [--build BUILD]`, `mbr inspect packet --intent ...`, `mbr inspect session --id ...`. `docs/sandbox-quickstart.md` now covers install, `mbr init`, HTTP, MCP, evidence audit, inspect commands, and remaining live client verification.
 
 ### Deferred to a later session (NOT in the sandbox critical path)
 
