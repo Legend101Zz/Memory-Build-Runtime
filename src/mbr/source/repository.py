@@ -363,9 +363,13 @@ class SourceRepository:
         if not ref_path.exists():
             write_json(ref_path, BranchRef(branch_id=branch_id, build_id=initial_build, updated_at=now_iso()))
 
-    def _replace_branch_artifacts(self, branch_id: str, artifacts: Any) -> None:
+    def _replace_branch_artifacts(self, branch_id: str, artifacts: Any, *, tx_id: str | None = None) -> Path | None:
+        """Atomically swap branch artifacts; return backup path (or None if no backup needed)."""
+
         branch_base = self._branch_artifacts_dir(branch_id)
-        tmp = branch_base.with_name(f"{branch_base.name}.tmp-{new_id('write')}")
+        suffix = tx_id or new_id("write")
+        tmp = branch_base.with_name(f"{branch_base.name}.tmp-{suffix}")
+        backup = branch_base.with_name(f"{branch_base.name}.backup-{suffix}")
         if tmp.exists():
             shutil.rmtree(tmp)
         for dirname in ARTIFACT_KIND_DIRS.values():
@@ -374,8 +378,13 @@ class SourceRepository:
             path = tmp / ARTIFACT_KIND_DIRS[artifact.kind] / f"{slugify(artifact.artifact_id)}.json"
             write_json(path, artifact)
         if branch_base.exists():
-            shutil.rmtree(branch_base)
+            if backup.exists():
+                shutil.rmtree(backup)
+            os.rename(branch_base, backup)
+            os.replace(tmp, branch_base)
+            return backup
         os.replace(tmp, branch_base)
+        return None
 
     def _write_branch_ref(self, ref: BranchRef) -> None:
         atomic_write_json(self._branch_ref_path(ref.branch_id), ref)

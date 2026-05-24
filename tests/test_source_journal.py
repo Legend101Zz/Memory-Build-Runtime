@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -97,3 +98,114 @@ def test_advance_rejects_same_stage() -> None:
     tx = _make_tx()  # stage="validated"
     with pytest.raises(ValueError, match="forward-only"):
         tx.advance("validated", "2026-05-24T00:00:02Z")
+
+
+import shutil
+
+from mbr.core.ids import new_id, build_id
+from mbr.core.time import now_iso
+from mbr.source.models import ARTIFACT_KIND_DIRS, Artifact, ArtifactDraft
+from mbr.source.repository import SourceRepository
+
+
+def _seed_repo(tmp_path: Path) -> SourceRepository:
+    repo = SourceRepository(tmp_path / "memory")
+    repo.init()
+    return repo
+
+
+def _make_artifact(artifact_id: str = "entity-x", build: str = "build_002") -> Artifact:
+    return Artifact(
+        artifact_id=artifact_id,
+        kind="entity",
+        title="X",
+        entity_refs=[],
+        last_modified=now_iso(),
+        build_id=build,
+    )
+
+
+def test_replace_branch_artifacts_creates_backup_when_branch_exists(tmp_path: Path) -> None:
+    repo = _seed_repo(tmp_path)
+    tx_id = "tx_replace_0001"
+    repo._replace_branch_artifacts("main", [_make_artifact()], tx_id=tx_id)
+    backup = repo._branch_artifacts_dir("main").with_name(
+        repo._branch_artifacts_dir("main").name + f".backup-{tx_id}"
+    )
+    assert backup.exists()
+    # New branch dir contains the new artifact JSON.
+    new_path = repo._branch_artifacts_dir("main") / ARTIFACT_KIND_DIRS["entity"] / "entity-x.json"
+    assert new_path.exists()
+
+
+def test_replace_branch_artifacts_no_backup_when_branch_missing(tmp_path: Path) -> None:
+    repo = _seed_repo(tmp_path)
+    branch_dir = repo._branch_artifacts_dir("main")
+    shutil.rmtree(branch_dir)
+    tx_id = "tx_replace_0002"
+    repo._replace_branch_artifacts("main", [_make_artifact()], tx_id=tx_id)
+    backup = branch_dir.with_name(branch_dir.name + f".backup-{tx_id}")
+    assert not backup.exists()
+
+
+def _create_user_patch_inline(client: Any, event_id: str, observed_at: str) -> Any:
+    """Inline equivalent of test_mbr_v2._create_user_patch for cross-file use."""
+    from mbr.core.ids import new_id
+    from mbr.core.time import now_iso
+    from mbr.source.models import (
+        ArtifactDraft,
+        ArtifactPatch,
+        Claim,
+        CreateArtifactOp,
+    )
+
+    return ArtifactPatch(
+        patch_id=new_id("patch"),
+        parent_build_id=client.source.current_build_id(),
+        target_artifact_id="user-default",
+        evidence_ids=[event_id],
+        rationale="seed user preference",
+        proposed_by="test",
+        proposed_at=now_iso(),
+        ops=[
+            CreateArtifactOp(
+                kind="create_artifact",
+                artifact=ArtifactDraft(
+                    artifact_id="user-default",
+                    kind="entity",
+                    title="User Default",
+                    entity_refs=["user:default"],
+                    last_modified=now_iso(),
+                    claims=[
+                        Claim(
+                            id="claim_theme",
+                            status="current",
+                            confidence=0.9,
+                            text="User prefers light mode.",
+                            predicate="theme_pref",
+                            object="light mode",
+                            evidence=[event_id],
+                            section="preferences",
+                            asserted_at=now_iso(),
+                            valid_from=observed_at,
+                        )
+                    ],
+                ),
+            )
+        ],
+    )
+
+
+def test_apply_patch_still_succeeds_with_backup_rename(tmp_path: Path) -> None:
+    # Exercises the existing apply_patch end-to-end. The new backup behavior
+    # should not break a normal commit even before Task 3 cleans the backup up.
+    from mbr.api.client import MemoryClient
+    from mbr.evidence.models import EventInput
+
+    client = MemoryClient(tmp_path / "memory")
+    client.init()
+    event = client.submit_event(
+        EventInput(kind="user_msg", content="hello", source_pointer="test:t1")
+    )
+    commit = client.apply_patch(_create_user_patch_inline(client, event.id, event.observed_at))
+    assert commit.build_id == build_id(2)
