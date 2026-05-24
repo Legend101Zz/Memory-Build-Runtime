@@ -91,3 +91,22 @@ def test_health_endpoint_skips_auth(client: TestClient, monkeypatch) -> None:
     monkeypatch.delenv("MBR_HTTP_TOKEN", raising=False)
     response = client.get("/health")
     assert response.status_code == 200
+
+
+def test_submit_event_then_request_context_round_trip(client: TestClient) -> None:
+    client.post("/init", headers=_auth())
+    event_response = client.post(
+        "/events",
+        headers=_auth(),
+        json={"kind": "user_msg", "content": "User prefers dark mode", "source_pointer": "codex:turn1"},
+    )
+    assert event_response.status_code == 200, event_response.text
+    assert event_response.headers["X-Request-Id"].startswith("req_")
+
+    packet_response = client.get("/context", params={"intent": "dark mode preference"}, headers=_auth())
+    assert packet_response.status_code == 200, packet_response.text
+    assert packet_response.headers["X-Request-Id"].startswith("req_")
+    payload = packet_response.json()
+    # Packet shape - keys may evolve but these must be present.
+    assert "current_claims" in payload
+    assert "active_constraints" in payload
