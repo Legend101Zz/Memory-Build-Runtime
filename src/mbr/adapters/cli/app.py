@@ -23,12 +23,14 @@ patch_app = typer.Typer(help="ArtifactPatch commands")
 ir_app = typer.Typer(help="IR commands")
 daemon_app = typer.Typer(help="Daemon/proposer commands")
 session_app = typer.Typer(help="Runtime session commands")
+source_app = typer.Typer(help="Source repository commands")
 
 app.add_typer(event_app, name="event")
 app.add_typer(patch_app, name="patch")
 app.add_typer(ir_app, name="ir")
 app.add_typer(daemon_app, name="daemon")
 app.add_typer(session_app, name="session")
+app.add_typer(source_app, name="source")
 console = Console()
 
 
@@ -99,6 +101,15 @@ def apply_patch(path: Path, root: Path = typer.Option(Path(".memory"))) -> None:
     patch = ArtifactPatch.model_validate_json(path.read_text(encoding="utf-8"))
     commit = MemoryClient(root).apply_patch(patch)
     console.print(commit.model_dump_json(indent=2))
+
+
+@source_app.command("recover")
+def source_recover(
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show what would happen without modifying state"),
+    root: Path = typer.Option(Path(".memory")),
+) -> None:
+    report = MemoryClient(root).recover_source_transactions(dry_run=dry_run)
+    console.print(json.dumps(report, indent=2, sort_keys=True))
 
 
 @ir_app.command("rebuild")

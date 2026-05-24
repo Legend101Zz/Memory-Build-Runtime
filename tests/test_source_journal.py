@@ -7,7 +7,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from typer.testing import CliRunner
 
+from mbr.adapters.cli.app import app
 from mbr.core.ids import new_id
 from mbr.core.time import now_iso
 from mbr.source.journal import JournalStore, SourceTransaction
@@ -344,3 +346,36 @@ def test_recovery_flags_corrupt_entry_as_requires_human(tmp_path: Path) -> None:
     assert report["requires_human"] == 1
     # File untouched on disk.
     assert (journal_root / "tx_bad.json").exists()
+
+
+# ---------------------------------------------------------------------------
+# CLI tests (Task 5)
+# ---------------------------------------------------------------------------
+
+
+def test_cli_source_recover_dry_run(tmp_path: Path) -> None:
+    from mbr.api.client import MemoryClient
+
+    runner = CliRunner()
+    root = tmp_path / "memory"
+    client = MemoryClient(root)
+    client.init()
+    _simulate_partial_commit(client, "compiled")
+    result = runner.invoke(app, ["source", "recover", "--dry-run", "--root", str(root)])
+    assert result.exit_code == 0, result.output
+    assert "replayable" in result.output
+    # Still in-flight after dry-run.
+    assert len(list(JournalStore(client.source.source_dir).iter_active())) == 1
+
+
+def test_cli_source_recover_applies(tmp_path: Path) -> None:
+    from mbr.api.client import MemoryClient
+
+    runner = CliRunner()
+    root = tmp_path / "memory"
+    client = MemoryClient(root)
+    client.init()
+    _simulate_partial_commit(client, "ref_written")
+    result = runner.invoke(app, ["source", "recover", "--root", str(root)])
+    assert result.exit_code == 0, result.output
+    assert len(list(JournalStore(client.source.source_dir).iter_active())) == 0

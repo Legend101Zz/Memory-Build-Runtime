@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from mbr.compiler.builder import Compiler
 from mbr.evidence.models import EventInput, EvidenceEvent
@@ -33,6 +34,9 @@ class MemoryClient:
         commit = self.source.apply_patch(patch)
         self.rebuild_ir(commit.build_id)
         return commit
+
+    def recover_source_transactions(self, dry_run: bool = False) -> dict[str, Any]:
+        return self.source.recover_transactions(dry_run=dry_run)
 
     def rebuild_ir(self, build: str | None = None) -> Path:
         return self.ir.rebuild(build)
