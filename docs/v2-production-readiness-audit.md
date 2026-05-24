@@ -278,13 +278,18 @@ Current Cursor position:
 
 Current CLI warns that API keys should come from env vars.
 
+Closed in the latest hardening pass:
+
+- Obvious secret scanner runs before evidence append and records redactions.
+- HTTP uses bearer auth from `MBR_HTTP_TOKEN` with constant-time token comparison.
+- `mbr evidence audit` verifies and rebuilds the derived evidence hash index.
+
 Not production-ready yet:
 
-- No secret scanner before evidence append.
-- No HTTP auth.
 - No permissions model for multi-user memory roots.
 - No encrypted storage option.
-- No audit command for accidental credential capture.
+- No full audit command for accidental credential capture across already-persisted content.
+- No PII scanner beyond obvious secret patterns.
 
 Production bar:
 
@@ -340,15 +345,14 @@ Production bar:
 
 ### P0: Before Calling It Production
 
-1. Add CI and pre-commit quality gates.
-2. Add HTTP request tests and MCP SDK server process.
-3. Add daemon retry/repair loop using patch validation errors.
-4. Add fake HTTP provider tests plus optional live-provider tests.
-5. Implement real retention/redaction commands and secret scanning.
-6. Add schema versioning for IR.
-7. Expose sculptor and verification workflow through Python API and CLI.
-8. Fix runtime activation/session ID mismatch.
-9. Add per-kind artifact schemas or validators.
+1. Verify a real Codex-compatible client against `mbr serve --http`.
+2. Verify a real Claude Code MCP client against `mbr serve --mcp`.
+3. Add CI and pre-commit quality gates.
+4. Add optional live-provider tests on a controlled model matrix.
+5. Implement real retention/redaction tombstone commands for already-persisted content.
+6. Add IR migrations beyond the current schema-version metadata.
+7. Add per-kind artifact schemas or validators.
+8. Add broader evidence integrity audit coverage for spans, blobs, redactions, and cross-file references.
 
 ### P1: Before Serious Daily Use
 
@@ -357,7 +361,7 @@ Production bar:
 3. Add query ranking benchmarks and larger memory-root tests.
 4. Add rollback/diff/explain CLI commands.
 5. Add janitor automation for stale/conflicting claims.
-6. Add structured logging and request IDs.
+6. Add richer structured logging beyond HTTP request IDs.
 7. Add docs for provider compatibility and local model setup.
 
 ### P2: Later Hardening
@@ -372,4 +376,4 @@ Production bar:
 
 Use this wording:
 
-> MBR V2 is a functional local MVP of the architecture with strong source/derived boundaries and tested core flows. It is not production-ready yet because provider daemon behavior, server adapters, recovery, retention/redaction, verification workflow, migrations, security, and CI/benchmark coverage still need hardening.
+> MBR V2 is a functional local MVP of the architecture with strong source/derived boundaries, runnable HTTP/MCP server surfaces, crash recovery, fast evidence append, and inspectable runtime state. It is not production-ready yet because real client attachment, live-provider behavior, retention/redaction tombstones, migrations, CI/security gates, and broader benchmark coverage still need hardening.

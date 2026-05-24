@@ -36,6 +36,7 @@ docs-check:
 	test -f docs/v2-advanced-python-techniques.md
 	test -f docs/v2-production-readiness-audit.md
 	test -f docs/next-session-production-prompt.md
+	test -f docs/next-session-real-client-verification-prompt.md
 	test -f CLAUDE.md
 
 dogfood:

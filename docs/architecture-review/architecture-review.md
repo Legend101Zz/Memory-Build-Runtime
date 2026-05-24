@@ -34,8 +34,10 @@ MemoryClient.submit_event
   -> EvidenceStore.append_event
   -> scan_and_redact
   -> content_hash
-  -> find_event_by_hash
+  -> load/rebuild derived evidence/hash-index.json
+  -> find duplicate event id by content hash
   -> append events.jsonl
+  -> update hash-index.json
   -> append spans.jsonl
   -> append redactions.jsonl when needed
 ```
@@ -50,12 +52,13 @@ What works:
 
 - Evidence is append-only.
 - Duplicate content is linked by hash.
+- Duplicate lookup uses derived `evidence/hash-index.json`, which is rebuildable from `events.jsonl`.
 - Spans and blobs have separate append paths.
 - Obvious secrets are redacted before persistence.
 
 Architectural issue:
 
-- `find_event_by_hash` scans the full JSONL file on every append. The stress simulation took `7.1669s` to append 2,000 events before any meaningful memory operation happened. This is the first scalability wall.
+- The original linear duplicate scan has been replaced. The latest committed architecture simulation appends 2,000 events in about `0.6211s` on this machine.
 - Redaction policy is hardcoded to default redact. There is a `RetentionPolicy`, but ingestion does not load it.
 - Evidence is not indexed in IR as first-class rows. Temporal support edges use event IDs as `from_id`, but the IR has no event table, so those edges are not fully resolvable inside the graph.
 

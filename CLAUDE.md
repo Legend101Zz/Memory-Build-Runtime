@@ -9,7 +9,7 @@ Instructions for Claude Code-style agents working in this repository.
 3. `docs/v2-production-readiness-audit.md`
 4. `docs/v2-architecture.md`
 5. `docs/v2-noob-codebase-walkthrough.md`
-6. `docs/next-session-production-prompt.md` when starting production-hardening work
+6. `docs/next-session-real-client-verification-prompt.md` when starting sandbox verification work
 
 The current source of truth for "what is left before production" is:
 
@@ -17,10 +17,10 @@ The current source of truth for "what is left before production" is:
 docs/v2-production-readiness-audit.md
 ```
 
-The handoff prompt for a fresh production-hardening session is:
+The handoff prompt for the next sandbox-verification session is:
 
 ```text
-docs/next-session-production-prompt.md
+docs/next-session-real-client-verification-prompt.md
 ```
 
 ## Core Rules
@@ -49,6 +49,11 @@ Implemented:
 - provider fake-transport tests and bounded validator-feedback repair loop
 - public runtime Sculptor operations and verification queue lifecycle
 - pre-append obvious-secret redaction records
+- source crash-recovery journal and `mbr source recover`
+- HTTP server command with bearer auth, request IDs, and structured error envelopes
+- official MCP SDK stdio server command
+- derived evidence hash index and `mbr evidence audit`
+- inspect commands for build, packet, and session state
 - focused pytest suite
 - dogfood report
 
@@ -57,25 +62,24 @@ Not production-done:
 - no CI/pre-commit gate
 - no live-provider integration verification
 - no Anthropic live proposer
-- no official MCP SDK server process
-- no HTTP auth, request IDs, or structured error envelope
 - no full retention/deletion workflow for already-persisted content
-- no crash-recovery journal
 - no IR migrations
 - no full verification queue workflow
+- no real Codex HTTP attachment verification yet
+- no real Claude Code MCP attachment verification yet
 - no per-kind artifact schemas beyond the generic artifact envelope
 
 ## Recommended Next Task
 
-Start with P0 items from `docs/v2-production-readiness-audit.md`.
+Start with real sandbox client verification.
 
-Best first implementation slice:
+Best next slice:
 
-1. Add source commit crash-recovery journal or recovery command.
-2. Add HTTP auth/request IDs/structured errors.
-3. Wire official MCP SDK server process.
-4. Add live-provider verification on a controlled model matrix.
-5. Add retention audit/redaction tombstone commands for already-persisted content.
+1. Point a real Codex-compatible client at `mbr serve --http`.
+2. Point a real Claude Code MCP client at `mbr serve --mcp`.
+3. Update `docs/sandbox-quickstart.md` with exact verified setup.
+4. Fix only concrete client-integration bugs found during verification.
+5. Then move to CI/pre-commit, retention tombstones, IR migrations, and live-provider verification.
 
 ## Commands
 
@@ -86,6 +90,7 @@ PATH="$PWD/.venv/bin:$PATH" make test
 PATH="$PWD/.venv/bin:$PATH" make lint
 PATH="$PWD/.venv/bin:$PATH" make typecheck
 PATH="$PWD/.venv/bin:$PATH" make docs-check
+PATH="$PWD/.venv/bin:$PATH" make architecture-sim
 ```
 
 Dogfood is allowed, but generated `.memory-dogfood/` stays ignored:

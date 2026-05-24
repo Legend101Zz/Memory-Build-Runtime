@@ -1,7 +1,7 @@
 # MBR V2 Dogfood Report
 
 - memory_root: `.memory-dogfood`
-- commit: `commit_ac68ff101d064c48`
+- commit: `commit_7361bd0f60684241`
 - build: `build_002`
 - evidence_count: 11
 
@@ -22,23 +22,23 @@
 ## Active Constraints
 
 - `claim_decision_json_canonical` Artifact JSON is canonical; markdown, SQLite IR, and runtime packets are rebuildable derived layers.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 - `claim_daemon_provider_validation` The daemon chooses fake, OpenAI, OpenRouter, generic OpenAI-compatible, or local providers through config, then locally parses and validates provider output as ArtifactPatch before source apply.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 - `claim_procedure_daemon_validation` To validate a daemon proposal, parse provider JSON, build an ArtifactPatch, dry-run source validation, feed structured errors back on failure, and persist failed proposal metadata without mutating source.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 - `claim_task_build_v2` The active task is to build a harness-agnostic MBR v2 with evidence, source, compiler, IR, runtime, daemon, adapters, tests, dogfood, and docs.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 - `claim_local_model_backends` Local model backends use MBR_DAEMON_BACKEND=local, default to Ollama's http://localhost:11434/v1 endpoint, and can target llama.cpp, vLLM, LM Studio, or any OpenAI-compatible server by overriding MBR_DAEMON_BASE_URL.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
-- `claim_v2_missing` Production usefulness still depends on live-provider verification, source crash recovery, HTTP auth, official MCP SDK process wiring, retention tombstones, and larger evaluation fixtures.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
+- `claim_v2_missing` Production usefulness still depends on real Codex HTTP attachment verification, real Claude Code MCP attachment verification, live-provider verification, retention tombstones, CI gates, IR migrations, and larger evaluation fixtures.
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 
 ## Warnings And Verification
 
@@ -77,23 +77,23 @@ Use current claims over stale or historical claims; verify warnings before actio
 ## Active Constraints
 
 - `claim_decision_json_canonical` Artifact JSON is canonical; markdown, SQLite IR, and runtime packets are rebuildable derived layers.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 - `claim_daemon_provider_validation` The daemon chooses fake, OpenAI, OpenRouter, generic OpenAI-compatible, or local providers through config, then locally parses and validates provider output as ArtifactPatch before source apply.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 - `claim_procedure_daemon_validation` To validate a daemon proposal, parse provider JSON, build an ArtifactPatch, dry-run source validation, feed structured errors back on failure, and persist failed proposal metadata without mutating source.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 - `claim_task_build_v2` The active task is to build a harness-agnostic MBR v2 with evidence, source, compiler, IR, runtime, daemon, adapters, tests, dogfood, and docs.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 - `claim_local_model_backends` Local model backends use MBR_DAEMON_BACKEND=local, default to Ollama's http://localhost:11434/v1 endpoint, and can target llama.cpp, vLLM, LM Studio, or any OpenAI-compatible server by overriding MBR_DAEMON_BASE_URL.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
-- `claim_v2_missing` Production usefulness still depends on live-provider verification, source crash recovery, HTTP auth, official MCP SDK process wiring, retention tombstones, and larger evaluation fixtures.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
+- `claim_v2_missing` Production usefulness still depends on real Codex HTTP attachment verification, real Claude Code MCP attachment verification, live-provider verification, retention tombstones, CI gates, IR migrations, and larger evaluation fixtures.
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 
 ## Warnings And Verification
 
@@ -132,23 +132,23 @@ Use current claims over stale or historical claims; verify warnings before actio
 ## Active Constraints
 
 - `claim_decision_json_canonical` Artifact JSON is canonical; markdown, SQLite IR, and runtime packets are rebuildable derived layers.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 - `claim_daemon_provider_validation` The daemon chooses fake, OpenAI, OpenRouter, generic OpenAI-compatible, or local providers through config, then locally parses and validates provider output as ArtifactPatch before source apply.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 - `claim_procedure_daemon_validation` To validate a daemon proposal, parse provider JSON, build an ArtifactPatch, dry-run source validation, feed structured errors back on failure, and persist failed proposal metadata without mutating source.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 - `claim_task_build_v2` The active task is to build a harness-agnostic MBR v2 with evidence, source, compiler, IR, runtime, daemon, adapters, tests, dogfood, and docs.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 - `claim_local_model_backends` Local model backends use MBR_DAEMON_BACKEND=local, default to Ollama's http://localhost:11434/v1 endpoint, and can target llama.cpp, vLLM, LM Studio, or any OpenAI-compatible server by overriding MBR_DAEMON_BASE_URL.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
-- `claim_v2_missing` Production usefulness still depends on live-provider verification, source crash recovery, HTTP auth, official MCP SDK process wiring, retention tombstones, and larger evaluation fixtures.
-  - evidence: event_ba6377051f34412e, event_962baec418124251, event_840ee327cfe24ac4, event_c6e7232e09de4aa4, event_5da999bf8c074a90, event_6862988d8c9e4297, event_7ac1ba7ead6540bc, event_f67cf377b31445cd, event_47f42ee64a484cc4, event_1c339b09ca424270, event_7615d6772c274faa
-  - selection_reason: temporal neighborhood
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
+- `claim_v2_missing` Production usefulness still depends on real Codex HTTP attachment verification, real Claude Code MCP attachment verification, live-provider verification, retention tombstones, CI gates, IR migrations, and larger evaluation fixtures.
+  - evidence: event_262093e54d3d4307, event_706a2ea8b60947f7, event_17cdfacf9ac14296, event_68d2f4f84e034cac, event_37a2469a0a56486f, event_13eb737205744942, event_5d3422247d054953, event_04433209d1374094, event_88e3a0f25d2e410d, event_bb727f9e58a544c8, event_8d59a46a809843dd
+  - selection_reason: runtime hydration
 
 ## Warnings And Verification
 

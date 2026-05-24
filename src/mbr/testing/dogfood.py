@@ -93,7 +93,11 @@ def run_dogfood(repo_root: Path, memory_root: Path) -> str:
                             id="claim_v2_missing",
                             status="current",
                             confidence=0.85,
-                            text="Production usefulness still depends on live-provider verification, source crash recovery, HTTP auth, official MCP SDK process wiring, retention tombstones, and larger evaluation fixtures.",
+                            text=(
+                                "Production usefulness still depends on real Codex HTTP attachment verification, "
+                                "real Claude Code MCP attachment verification, live-provider verification, retention "
+                                "tombstones, CI gates, IR migrations, and larger evaluation fixtures."
+                            ),
                             predicate="gap",
                             object="production hardening",
                             evidence=event_ids,

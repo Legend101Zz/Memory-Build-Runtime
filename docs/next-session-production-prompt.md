@@ -1,6 +1,12 @@
 # Next-Session Production Prompt
 
-Use this prompt to brief the next session. You are continuing from `main` after the runtime-led packet selection slice landed (D012). The north-star for the next two sessions is to turn this repo into a **runnable memory sandbox** — a local service that the user can point a real Codex CLI and a real Claude Code session at, use them on actual coding work, and observe the memory layer grow, recall, and self-correct.
+This file is now a historical production-hardening roadmap plus status record. For the next actual session, use:
+
+```text
+docs/next-session-real-client-verification-prompt.md
+```
+
+The north-star remains a **runnable memory sandbox** — a local service that the user can point a real Codex CLI and a real Claude Code session at, use them on actual coding work, and observe the memory layer grow, recall, and self-correct.
 
 Everything below is sequenced toward that goal. Hardening items that are not in the sandbox critical path are explicitly deferred.
 
