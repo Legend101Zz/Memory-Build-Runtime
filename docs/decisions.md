@@ -71,3 +71,9 @@ Tradeoff: a single shared secret is not multi-user. The MVP scope is "Codex CLI 
 The MCP adapter keeps `MCPToolRegistry` as the pure-Python execution boundary and wraps it with the official Python MCP SDK only in `create_mcp_sdk_server` / `run_mcp_stdio_server`. The SDK dependency stays optional under the `mcp` extra, and imports are lazy so core installs can still use the CLI, API, and registry tests without the SDK installed.
 
 Tradeoff: P0-C implements stdio because that is the local single-user path expected by Claude Code-style MCP clients. SSE/socket serving, richer tool metadata, and real client attach verification are deferred to sandbox hardening docs rather than pushed into core behavior now.
+
+## D016: Derived Evidence Hash Index For Duplicate Detection
+
+Evidence duplicate detection now uses `evidence/hash-index.json`, a derived mapping from content hash to the first event ID that carried that hash. `EvidenceStore.append_event` loads or rebuilds the index under the writer lock, consults it for `duplicate_of`, appends the event to `events.jsonl`, and incrementally updates the derived index. `mbr evidence audit` rebuilds and verifies the index from append-only evidence.
+
+Tradeoff: the index is a performance cache, not source truth. It can be deleted or rebuilt from `events.jsonl`; audit is the repair path. The implementation keeps appends fast enough for the sandbox scale target, while broader evidence integrity checks for spans, blobs, and redaction records remain future work.

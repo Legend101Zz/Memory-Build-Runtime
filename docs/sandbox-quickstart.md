@@ -51,4 +51,13 @@ The MCP server exposes:
 - `mbr_get_evidence`
 
 Pointing Claude Code at the server: TODO (verify with a real local client session).
+
+## Evidence audit
+
+The evidence hash index is derived. Rebuild and verify it any time:
+
+```bash
+mbr evidence audit --root .memory
+```
+
 Inspect commands: TODO (covered by P0-E).

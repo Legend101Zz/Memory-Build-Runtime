@@ -159,9 +159,9 @@ Observed results:
 {
   "event_count": 2000,
   "artifact_count": 180,
-  "event_append_seconds": 7.1669,
-  "patch_apply_seconds": 0.3223,
-  "context_seconds": 0.0645,
+  "event_append_seconds": 0.6823,
+  "patch_apply_seconds": 0.2928,
+  "context_seconds": 0.0532,
   "ir_counts": {
     "claims": 725,
     "entities": 182,
@@ -174,13 +174,14 @@ Observed results:
 
 What worked:
 
+- Derived `evidence/hash-index.json` removed the linear duplicate-detection scan; 2,000 event appends now complete in under 1s on this machine.
 - Source commit, compiler, and IR rebuild handled hundreds of artifacts/claims quickly.
 - Context query remained fast at this scale.
 - The graph did not explode for a simple ring-link structure.
 
 What failed or is weak:
 
-- Event append is already slow because duplicate detection is linear over JSONL. This is the clearest scaling bottleneck.
+- The hash index is derived and rebuildable, but broader evidence integrity checks for spans, blobs, redactions, and cross-file references are still incomplete.
 - One large patch containing all stress artifacts committed successfully, but there is no chunking, transaction journal, or partial failure recovery.
 - Context selection returned 20 current claims with no omissions. That is because depth and budget limited the reachable graph, not because a sophisticated ranking policy exists.
 - The stress graph was structurally simple. A real coding-agent memory graph will have denser links, aliases, supersedes, tasks, files, commands, and procedures.

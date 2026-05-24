@@ -78,6 +78,8 @@ Current evidence is append-only, which is correct for source truth.
 
 Closed in the latest hardening pass:
 
+- Evidence duplicate detection uses derived `evidence/hash-index.json` instead of scanning `events.jsonl` on every append.
+- `mbr evidence audit` rebuilds and verifies the hash index from append-only evidence.
 - Obvious API keys and bearer tokens are scanned before evidence append.
 - Default policy redacts content before persistence and records `evidence/redactions.jsonl` metadata with original/redacted hashes and finding kinds.
 - Manual redaction records can be appended through the CLI without rewriting `events.jsonl`.
@@ -86,7 +88,7 @@ Not production-ready yet:
 
 - `RetentionPolicy` now documents secret redaction behavior, but full retention deletion is still deferred.
 - There is no redaction tombstone operation for already-persisted content beyond append-only records.
-- There is no integrity audit command for hashes, spans, and blob records.
+- There is no full integrity audit command for spans, blob records, redactions, and cross-file references.
 - PII scanning is not implemented; only obvious secret formats are handled.
 
 Production bar:

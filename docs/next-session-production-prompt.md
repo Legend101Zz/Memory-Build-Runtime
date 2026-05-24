@@ -4,6 +4,8 @@ Use this prompt to brief the next session. You are continuing from `main` after 
 
 Everything below is sequenced toward that goal. Hardening items that are not in the sandbox critical path are explicitly deferred.
 
+Update: P0-A through P0-D have landed. The next sandbox-critical slice is P0-E: inspect commands plus the fuller sandbox quickstart.
+
 ## Where We Are
 
 Read first:
@@ -20,7 +22,7 @@ Read first:
 
 What works today:
 
-- Append-only evidence: events, spans, blobs, content hashes, duplicate links, pre-append obvious-secret redaction.
+- Append-only evidence: events, spans, blobs, content hashes, duplicate links, pre-append obvious-secret redaction, plus a derived rebuildable hash index for fast duplicate lookup.
 - Canonical artifact JSON source, branch refs, commit log, accepted/rejected patch records.
 - Discriminated `ArtifactOps` (create, add, update, supersede, mark stale, quarantine, add link, remove link, reject noise) — the only durable mutation surface.
 - Deterministic compiler outputs (per-kind markdown, index, project state, current task, manifest, stale and contradiction reports, time-links).
@@ -50,7 +52,7 @@ The two non-negotiables: **append-only evidence stays append-only**, and **runti
 
 The order is chosen so each step makes the sandbox more real — not so it ticks off every P0.
 
-### P0-A — Source commit crash-recovery journal *(blocks "sandbox is recoverable")*
+### P0-A — Source commit crash-recovery journal *(done)*
 
 Touches `src/mbr/source/repository.py`. Add a `source/journal/` directory and a `SourceTransaction` record with stages:
 
@@ -60,7 +62,7 @@ validated → source_written → compiled → ref_written → commit_logged → 
 
 Write the journal entry before any destructive step. Add `mbr source recover [--dry-run]` that scans `source/journal/`, classifies each in-flight transaction (replayable / rollbackable / requires-human), and applies. Test by writing partial state under `tmp_path` and asserting recovery converges.
 
-### P0-B — `mbr serve` + HTTP auth + request IDs + error envelope *(blocks "Codex can attach")*
+### P0-B — `mbr serve` + HTTP auth + request IDs + error envelope *(done)*
 
 Touches `src/mbr/adapters/cli/app.py` (new `serve` command), `src/mbr/adapters/http/app.py`, new `src/mbr/adapters/http/middleware.py`.
 
@@ -69,13 +71,13 @@ Touches `src/mbr/adapters/cli/app.py` (new `serve` command), `src/mbr/adapters/h
 - Wrap exceptions into `{error: {code, message, request_id}}` JSON; map validation errors to `400`, missing to `404`, internal to `500`.
 - `mbr serve --http` runs uvicorn programmatically (don't require a separate uvicorn command).
 
-### P0-C — Official MCP SDK server process *(blocks "Claude Code can attach")*
+### P0-C — Official MCP SDK server process *(done)*
 
 Touches `src/mbr/adapters/mcp/`. Add the official `mcp` Python SDK as an **optional extra** (`pip install mbr[mcp]`). Wire `MCPToolRegistry` to an SDK `Server` instance exposing the same five tools. `mbr serve --mcp` starts it over stdio (matches Claude Code's expectations). Add a sample `.mcp.json` snippet to `docs/sandbox-quickstart.md`.
 
-### P0-D — Evidence hash index *(blocks "sandbox is honest about scale")*
+### P0-D — Evidence hash index *(done)*
 
-Add derived `evidence/hash-index.json`. `EvidenceStore.append_event` consults the index under the existing writer lock; on miss, append + update index. The index is rebuildable from `events.jsonl` and never authoritative. Add `mbr evidence audit` to rebuild + verify. Re-run `make architecture-sim` and confirm the 2k-event append drops from ~7s to <1s — record the new number in `simulation-findings.md`.
+Added derived `evidence/hash-index.json`. `EvidenceStore.append_event` consults the index under the existing writer lock; on miss, appends and updates the index. The index is rebuildable from `events.jsonl` and never authoritative. `mbr evidence audit` rebuilds and verifies it. `make architecture-sim` now records 2,000 event appends at 0.6823s.
 
 ### P0-E — Inspect commands + sandbox quickstart *(blocks "sandbox is inspectable")*
 
