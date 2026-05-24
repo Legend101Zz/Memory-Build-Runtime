@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from mbr.core.ids import build_id, new_id
+from mbr.core.ids import new_id
 from mbr.core.time import now_iso
 from mbr.source.journal import JournalStore, SourceTransaction
 from mbr.source.models import ARTIFACT_KIND_DIRS, Artifact, ArtifactDraft, ArtifactPatch, Claim, CreateArtifactOp
@@ -185,9 +185,25 @@ def _create_user_patch_inline(client: Any, event_id: str, observed_at: str) -> A
     )
 
 
-def test_apply_patch_still_succeeds_with_backup_rename(tmp_path: Path) -> None:
-    # Exercises the existing apply_patch end-to-end. The new backup behavior
-    # should not break a normal commit even before Task 3 cleans the backup up.
+def test_apply_patch_clears_journal_on_success(tmp_path: Path) -> None:
+    from mbr.api.client import MemoryClient
+    from mbr.evidence.models import EventInput
+    from mbr.source.journal import JournalStore
+
+    client = MemoryClient(tmp_path / "memory")
+    client.init()
+    event = client.submit_event(
+        EventInput(kind="user_msg", content="hello", source_pointer="test:t1")
+    )
+    client.apply_patch(_create_user_patch_inline(client, event.id, event.observed_at))
+    store = JournalStore(client.source.source_dir)
+    assert list(store.iter_active()) == []
+    # Completed entry should exist under .completed/ for audit.
+    completed = list((store.completed_root).glob("*.json"))
+    assert len(completed) == 1
+
+
+def test_apply_patch_removes_backup_on_success(tmp_path: Path) -> None:
     from mbr.api.client import MemoryClient
     from mbr.evidence.models import EventInput
 
@@ -196,9 +212,7 @@ def test_apply_patch_still_succeeds_with_backup_rename(tmp_path: Path) -> None:
     event = client.submit_event(
         EventInput(kind="user_msg", content="hello", source_pointer="test:t1")
     )
-    commit = client.apply_patch(_create_user_patch_inline(client, event.id, event.observed_at))
-    assert commit.build_id == build_id(2)
-    # Backup is created (Task 3 will clean it; for now confirm the backup-rename ran).
+    client.apply_patch(_create_user_patch_inline(client, event.id, event.observed_at))
     branch_dir = client.source._branch_artifacts_dir("main")
     backups = list(branch_dir.parent.glob(f"{branch_dir.name}.backup-*"))
-    assert len(backups) >= 1
+    assert backups == []

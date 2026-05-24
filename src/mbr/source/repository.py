@@ -16,6 +16,7 @@ from mbr.core.jsonio import append_jsonl, atomic_write_json, iter_jsonl, read_js
 from mbr.core.locks import writer_lock
 from mbr.core.time import now_iso
 from mbr.evidence.store import EvidenceStore
+from mbr.source.journal import JournalStore, SourceTransaction
 from mbr.source.models import (
     ARTIFACT_KIND_DIRS,
     AddClaimOp,
@@ -139,12 +140,45 @@ class SourceRepository:
             new_build = self.next_build_id(patch.branch_id)
             for artifact in artifacts.values():
                 artifact.build_id = new_build
-            self._replace_branch_artifacts(patch.branch_id, artifacts.values())
-            Compiler(self.root, self.compiler_version).compile(branch_id=patch.branch_id, build=new_build)
-            commit = Commit(
-                id=new_id("commit"),
+
+            tx_id = new_id("tx")
+            commit_id = new_id("commit")
+            parent_commit_id = self.branch_ref(patch.branch_id).head_commit_id
+            branch_base = self._branch_artifacts_dir(patch.branch_id)
+            backup_path = branch_base.with_name(f"{branch_base.name}.backup-{tx_id}")
+            ref_path = self._branch_ref_path(patch.branch_id)
+            now = now_iso()
+            store = JournalStore(self.source_dir)
+            tx = SourceTransaction(
+                tx_id=tx_id,
                 patch_id=patch.patch_id,
-                parent_commit_id=self.branch_ref(patch.branch_id).head_commit_id,
+                branch_id=patch.branch_id,
+                parent_build_id=self.current_build_id(patch.branch_id),
+                next_build_id=new_build,
+                parent_commit_id=parent_commit_id,
+                commit_id=commit_id,
+                branch_base_path=str(branch_base),
+                branch_ref_path=str(ref_path),
+                branch_base_backup_path=str(backup_path),
+                tmp_branch_paths=[],
+                stage="validated",
+                created_at=now,
+                last_updated_at=now,
+            )
+            store.write(tx)
+
+            self._replace_branch_artifacts(patch.branch_id, artifacts.values(), tx_id=tx_id)
+            tx = tx.advance("source_written", now_iso())
+            store.write(tx)
+
+            Compiler(self.root, self.compiler_version).compile(branch_id=patch.branch_id, build=new_build)
+            tx = tx.advance("compiled", now_iso())
+            store.write(tx)
+
+            commit = Commit(
+                id=commit_id,
+                patch_id=patch.patch_id,
+                parent_commit_id=parent_commit_id,
                 branch_id=patch.branch_id,
                 build_id=new_build,
                 committed_at=now_iso(),
@@ -161,10 +195,24 @@ class SourceRepository:
                     updated_at=commit.committed_at,
                 )
             )
+            tx = tx.advance("ref_written", now_iso())
+            store.write(tx)
+
             append_jsonl(self.commit_log_path, commit)
+            tx = tx.advance("commit_logged", now_iso())
+            store.write(tx)
+
             for event_id, reason in noise_events:
                 append_jsonl(self.source_dir / "noise.jsonl", {"event_id": event_id, "reason": reason, "commit_id": commit.id})
+
             self.write_patch(patch.patch_id, "accepted", patch)
+            tx = tx.advance("accepted_patch_written", now_iso())
+            store.write(tx)
+
+            # Success: remove backup directory and move journal entry to .completed/.
+            if backup_path.exists():
+                shutil.rmtree(backup_path)
+            store.complete(tx_id)
             return commit
 
     def validate_patch(self, patch: ArtifactPatch) -> list[ValidatorResult]:
