@@ -118,3 +118,10 @@ uvicorn "mbr.adapters.http.app:create_app()" --factory
 ## Repository Hygiene
 
 Generated memory roots, local virtualenvs, uv caches, Python caches, coverage output, build artifacts, and local `.env` files are ignored by git. `src/mbr/py.typed` is intentionally empty and should stay tracked because it marks the package as typed.
+
+## Development log
+
+### 2026-05-26
+- Pin the daemon propose step so the two paths can no longer disagree.
+- Hoist the compiled artifact so the ordering holds across runs.
+- Validate the event log so the cost is paid once instead of once per page.
