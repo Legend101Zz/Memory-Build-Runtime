@@ -125,3 +125,8 @@ Generated memory roots, local virtualenvs, uv caches, Python caches, coverage ou
 - Pin the daemon propose step so the two paths can no longer disagree.
 - Hoist the compiled artifact so the ordering holds across runs.
 - Validate the event log so the cost is paid once instead of once per page.
+
+### 2026-05-28
+- Correct the temporal IR so the ordering holds across runs.
+- Pin the daemon propose step so the message is written once and read by everyone.
+- Hoist the inspection command so the cost is paid once instead of once per page.
