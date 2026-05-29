@@ -130,3 +130,6 @@ Generated memory roots, local virtualenvs, uv caches, Python caches, coverage ou
 - Correct the temporal IR so the ordering holds across runs.
 - Pin the daemon propose step so the message is written once and read by everyone.
 - Hoist the inspection command so the cost is paid once instead of once per page.
+
+### 2026-05-29
+- Harden the compiled artifact so the slow path is only taken when it is needed.
