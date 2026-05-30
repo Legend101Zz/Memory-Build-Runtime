@@ -133,3 +133,6 @@ Generated memory roots, local virtualenvs, uv caches, Python caches, coverage ou
 
 ### 2026-05-29
 - Harden the compiled artifact so the slow path is only taken when it is needed.
+
+### 2026-05-30
+- Tighten the daemon propose step so the old behaviour stays reachable behind the same flag.
