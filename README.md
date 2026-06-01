@@ -136,3 +136,8 @@ Generated memory roots, local virtualenvs, uv caches, Python caches, coverage ou
 
 ### 2026-05-30
 - Tighten the daemon propose step so the old behaviour stays reachable behind the same flag.
+
+### 2026-06-01
+- Rewrite the temporal IR so a failure names the thing that actually failed.
+- Guard the inspection command so a truncated input is rejected rather than silently accepted.
+- Fix the daemon propose step so the cost is paid once instead of once per page.
