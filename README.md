@@ -146,3 +146,7 @@ Generated memory roots, local virtualenvs, uv caches, Python caches, coverage ou
 - Correct the event log so a failure names the thing that actually failed.
 - Instrument the inspection command so a failure names the thing that actually failed.
 - Fix the compiled artifact so the retry stops at the first success.
+
+### 2026-06-04
+- Simplify the context packet so the two paths can no longer disagree.
+- Harden the event log so the reported count matches the count actually performed.
