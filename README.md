@@ -150,3 +150,7 @@ Generated memory roots, local virtualenvs, uv caches, Python caches, coverage ou
 ### 2026-06-04
 - Simplify the context packet so the two paths can no longer disagree.
 - Harden the event log so the reported count matches the count actually performed.
+
+### 2026-06-10
+- Fix the inspection command so the retry stops at the first success.
+- Tighten the daemon propose step so the old behaviour stays reachable behind the same flag.
